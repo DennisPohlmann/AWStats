@@ -25,6 +25,7 @@ order and under the same menu on the left, with a fresh design:
 - **Others:** web compression, miscellaneous, HTTP status codes and the pages behind 404 (and 400/403 when they occur), clusters.
 - **Hosts in detail:** a click on a host shows its monthly values from AWStats and every single request from the raw logs, rotated `.gz` files included.
 - **Forecast:** Holt-Winters with trend and weekly pattern, 14, 30 or 90 days ahead, with a 95 % band.
+- Every table, the full lists included, sorts by a click on a column header (or Enter/Space on it): numbers start with the largest, text from A to Z, and a second click turns the order; an arrow marks the sorted column. Full lists are sorted on the server, so the order covers every entry, not just the page shown; there, countries sort by their English name.
 - Periods are picked like Grafana's time picker: first Month, Year or Time range, then a quick range (current month, last month, last 3 or 12 months; current year, last 3 years, all time), a single month or year, or any from–to range of months. Quick ranges follow the calendar, so a bookmarked "last 3 months" stays relative (`?period=3m`). Every page and report has its own URL (`?view=…`, `#…`).
 - 21 languages (the browser language decides, the language menu in the header overrides it; Arabic is laid out right to left, and browsers do not offer to machine-translate the page), light and dark mode, phone and tablet layout (menu as a drawer, tables that scroll sideways under a fixed first column, touch-sized controls).
 - Several sites: every config with data files shows up in the site selector, and with more than one site, "All sites" sums the reports of every site (see [All sites](#all-sites)).
@@ -215,10 +216,12 @@ The site `*` is all sites together (`api/v1/*/summary?period=3m`); see [All site
 | `GET api/v1/sites` | Sites and the months (`YYYYMM`) each has data for |
 | `GET api/v1/<site>/summary?period=` | Totals, monthly history and every data file section of the period (lists cut to their top 100) |
 | `GET api/v1/<site>/reports?period=` | The reports of the interface for the period, with their row counts |
-| `GET api/v1/<site>/report/<view>?period=&q=&sort=&offset=&limit=` | One report as the interface shows it, with shares in percent, filtered, sorted and paged |
-| `GET api/v1/<site>/list/<SECTION>?period=&q=&only=ip&sort=&offset=&limit=` | One raw data file section in full, e.g. `DOMAIN`, `SIDER`, `BROWSER` |
+| `GET api/v1/<site>/report/<view>?period=&q=&sort=&order=&offset=&limit=` | One report as the interface shows it, with shares in percent, filtered, sorted and paged |
+| `GET api/v1/<site>/list/<SECTION>?period=&q=&only=ip&sort=&order=&offset=&limit=` | One raw data file section in full, e.g. `DOMAIN`, `SIDER`, `BROWSER` |
 | `GET api/v1/<site>/ip/<host>?period=` | One host: its monthly values and its requests from the raw logs |
 | `GET api/v1/<site>/forecast?period=&metric=&days=` | Daily forecast with a 95 % band |
+
+`sort=` names any column of the rows (numbers sort by value, text alphabetically), `order=asc` or `desc` (the default) its direction.
 
 The views of `report/<view>` are the ids of the interface (`?view=…`):
 `month`, `daysofmonth`, `daysofweek`, `hours`; `countries`, `regions`,

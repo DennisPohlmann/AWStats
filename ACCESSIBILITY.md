@@ -11,6 +11,9 @@ contrast setting, and on small phone screens.
 - Follow the [Web Content Accessibility Guidelines (WCAG) 2.2](https://www.w3.org/TR/WCAG22/)
   at level AA: enough color contrast in light and dark mode, a visible
   keyboard focus, labelled controls, and no content that works only on hover.
+- Sortable tables: each column header is a button that works with the
+  keyboard, and the sorted column carries `aria-sort`, so screen readers
+  announce the order.
 - Charts never carry information alone: every chart has a table with the same
   values, and colors are not the only way to tell series apart.
 
