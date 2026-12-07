@@ -181,6 +181,6 @@ test('HTTP: OpenAPI document, API docs page, read-only methods', async () => {
     const r = await fetch(base + '/api/', { redirect: 'manual' });
     assert.deepStrictEqual([r.status, r.headers.get('location')], [301, '../api']);
     assert.doesNotMatch(await (await fetch(base + '/api-docs')).text(), /<title>AWStats API</); // gone: the web interface answers
-    assert.strictEqual((await fetch(base + '/mcp', { method: 'POST', body: '{}' })).status, 404); // MCP is off by default
+    assert.strictEqual((await fetch(base + '/mcp', { method: 'POST', body: '{}' })).status, 400); // MCP is on by default: answers, here with a bad request
   } finally { server.close(); }
 });

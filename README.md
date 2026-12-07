@@ -200,8 +200,9 @@ Version 10 keeps the data files, the configs and the container mounts of
 - **Audit log on stderr.** One JSON line per API and MCP request; set
   `AWSTATS_AUDIT_LOG=false` if you do not want it.
 
-The new parts (MCP server, API reference, IP geolocation) are off or
-optional by default; see [webui/README.md](webui/README.md) and
+The MCP server at `/mcp` is on by default, without personal data, behind the
+same reverse proxy and login as the interface; `AWSTATS_MCP=false` switches it
+off. IP geolocation is optional. See [webui/README.md](webui/README.md) and
 [IP geolocation](#ip-geolocation).
 
 ## Documentation

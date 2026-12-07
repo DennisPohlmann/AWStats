@@ -29,7 +29,7 @@ order and under the same menu on the left, with a fresh design:
 - 21 languages (the browser language decides, the language menu in the header overrides it; Arabic is laid out right to left, and browsers do not offer to machine-translate the page), light and dark mode, phone and tablet layout (menu as a drawer, tables that scroll sideways under a fixed first column, touch-sized controls).
 - Several sites: every config with data files shows up in the site selector.
 - **API:** the read-only JSON API behind the interface, described as OpenAPI 3.1 and browsable at `/api` (see [API](#api)).
-- **MCP server:** lets an AI assistant such as Claude query the statistics (see [MCP server](#mcp-server)); off by default.
+- **MCP server:** lets an AI assistant such as Claude query the statistics (see [MCP server](#mcp-server)); on by default, without personal data.
 
 Labels (browsers, operating systems and their families, robots, search
 engines, countries, HTTP codes, file types) come from the AWStats tables in
@@ -113,7 +113,7 @@ AWSTATS_DATA_DIR=/var/lib/awstats AWSTATS_CONF_DIR=/etc/awstats npm start
 | `AWSTATS_WEBUI` | `true` | `false` switches the web interface off (the API can stay on). |
 | `AWSTATS_API` | `true` | `false` switches the API off, and with it the web interface and the API docs, which need it. |
 | `AWSTATS_API_DOCS` | `true` | `false` switches the API reference `/api` and `/api/openapi.json` off. |
-| `AWSTATS_MCP` | `false` | `true` switches the MCP endpoint `/mcp` on. It works without the API. |
+| `AWSTATS_MCP` | `true` | `false` switches the MCP endpoint `/mcp` off. It works without the API. |
 | `AWSTATS_MCP_TOKEN` | – | Optional: `/mcp` then requires `Authorization: Bearer <token>`. |
 | `AWSTATS_MCP_TOKEN_FILE` | – | The same token read from a file, e.g. a Docker or Podman secret (preferred over the variable). |
 | `AWSTATS_MCP_PROTOCOL_VERSIONS` | `2026-07-28,2025-11-25,2025-06-18` | MCP protocol revisions the server serves; nothing older than `2025-06-18` is possible. |
@@ -277,7 +277,7 @@ It speaks MCP over two transports, both without an SDK or extra dependency:
   claude mcp add awstats -- ssh stats-host docker exec -i awstats node server/mcp.js
   ```
 
-- **Streamable HTTP** at `POST /mcp`, switched on with `AWSTATS_MCP=true`
+- **Streamable HTTP** at `POST /mcp`, on unless `AWSTATS_MCP=false`
   (stateless: no sessions, no resumable streams, JSON answers; GET and
   DELETE get 405). It checks `Host` like the API, refuses any `Origin` other
   than `localhost` and `AWSTATS_MCP_ALLOWED_ORIGINS`, requires the
@@ -300,7 +300,7 @@ It speaks MCP over two transports, both without an SDK or extra dependency:
   }
   ```
 
-  and run the container with `-e AWSTATS_MCP=true` and the token as a secret,
+  and run the container with the token as a secret,
   e.g. `openssl rand -hex 32 | podman secret create awstats-mcp-token -` and
   `--secret awstats-mcp-token -e AWSTATS_MCP_TOKEN_FILE=/run/secrets/awstats-mcp-token`
   (or `-e AWSTATS_MCP_TOKEN=...`), then

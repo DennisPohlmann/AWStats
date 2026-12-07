@@ -22,7 +22,7 @@ const HOST = process.env.HOST || '127.0.0.1'; // the UI shows visitor IPs: keep 
 const API = flag('AWSTATS_API', true);
 const WEBUI = API && flag('AWSTATS_WEBUI', true);
 const API_DOCS = API && flag('AWSTATS_API_DOCS', true);
-const MCP = flag('AWSTATS_MCP', false); // the MCP endpoint calls the API functions directly, so it works without AWSTATS_API
+const MCP = flag('AWSTATS_MCP', true); // the MCP endpoint calls the API functions directly, so it works without AWSTATS_API
 // Host names the API answers to besides localhost and IP addresses. Blocks DNS rebinding:
 // a foreign web page whose name resolves to 127.0.0.1 still sends its own name as Host.
 const ALLOWED_HOSTS = (process.env.AWSTATS_ALLOWED_HOSTS || '').toLowerCase().split(',').map(h => h.trim()).filter(Boolean);
