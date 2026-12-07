@@ -7,8 +7,10 @@ name: build
 # with Trivy. A push to main also publishes the image as
 # ghcr.io/<owner>/awstats:edge, and so does the weekly run (schedule), to
 # take in the Alpine updates of apk upgrade without waiting for a commit.
-# Nothing else is published then: no tag, no GitHub release, no
-# semantic-release.
+# The weekly run also rebuilds the last release from its tag (job refresh)
+# and pushes it again as <version>, <major>.<minor> and latest: same code,
+# newer Alpine packages. Nothing else is published then: no tag, no GitHub
+# release, no semantic-release.
 #
 # A release is only made by hand: Actions -> build -> Run workflow on main
 # with "release" ticked, or `gh workflow run build.yml --ref main -f
@@ -217,6 +219,63 @@ jobs:
           mkdir -p dist
           trivy image --format spdx-json --output "$sbom" "${IMAGE,,}:$RELEASE"
           gh release upload "v$RELEASE" "$sbom" --clobber --repo "$GITHUB_REPOSITORY"
+
+  # Weekly: the last release (newest v* tag on main), built from its own
+  # source with the current apk upgrade, so latest does not keep the
+  # vulnerable Alpine packages of the day it was released.
+  refresh:
+    needs: [check, image-scan]
+    if: github.event_name == 'schedule'
+    runs-on: ubuntu-26.04
+    strategy:
+      matrix:
+        include:
+          - target: web
+            name: awstats
+          - target: updater
+            name: awstats-updater
+    permissions:
+      packages: write
+    env:
+      IMAGE: ghcr.io/${{ github.repository_owner }}/${{ matrix.name }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          fetch-depth: 0 # tags
+      - name: check out the last release
+        run: |
+          tag=$(git describe --tags --abbrev=0 --match 'v[0-9]*')
+          git checkout "$tag"
+          echo "RELEASE=${tag#v}" >> "$GITHUB_ENV"
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4
+      - uses: docker/metadata-action@dc802804100637a589fabce1cb79ff13a1411302 # v6
+        id: meta
+        with:
+          images: ${{ env.IMAGE }}
+          tags: |
+            type=semver,pattern={{version}},value=v${{ env.RELEASE }}
+            type=semver,pattern={{major}}.{{minor}},value=v${{ env.RELEASE }}
+            type=raw,value=latest
+          flavor: latest=false
+      - uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7
+        env:
+          DOCKER_BUILD_RECORD_UPLOAD: false
+        with:
+          context: .
+          target: ${{ matrix.target }}
+          platforms: linux/amd64
+          push: true
+          sbom: true
+          provenance: mode=max
+          tags: ${{ steps.meta.outputs.tags }}
+          labels: ${{ steps.meta.outputs.labels }}
+          build-args: VERSION=${{ env.RELEASE }}
+          no-cache: true # apk upgrade must run again
 
   # Files for running without a container: the updater as a static binary
   # per platform and the built web interface (server + web/dist, needs only

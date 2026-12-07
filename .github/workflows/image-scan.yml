@@ -7,7 +7,7 @@ name: image scan
 # category per tag). Fixable HIGH or CRITICAL ones open one issue labelled
 # "security" (or update it), and the first clean run closes it again. The
 # fix is a new image: merge the Dependabot PR for the base image or the
-# package, or rebuild (build workflow, weekly for edge).
+# package, or rebuild (build workflow, weekly for edge and latest).
 on:
   schedule:
     - cron: '17 3 * * *'

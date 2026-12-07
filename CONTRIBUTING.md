@@ -73,7 +73,8 @@ version, writes CHANGELOG.md, publishes the GitHub release with the updater
 binaries and the built web interface, and the container images
 `ghcr.io/dennispohlmann/awstats` and `ghcr.io/dennispohlmann/awstats-updater`
 with the tags `<version>`, `<major>.<minor>` and `latest`. Every push to
-`main` publishes `edge`.
+`main` publishes `edge`. Every week `edge` is rebuilt from `main` and the
+last release from its tag, so both take in the Alpine security updates.
 
 Write the subject in plain English and say in the body why the change is
 needed and what a user notices.
