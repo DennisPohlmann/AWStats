@@ -24,7 +24,7 @@ order and under the same menu on the left, with a fresh design:
 - **Hosts in detail:** a click on a host shows its monthly values from AWStats and every single request from the raw logs, rotated `.gz` files included.
 - **Forecast:** Holt-Winters with trend and weekly pattern, 14, 30 or 90 days ahead, with a 95 % band.
 - Periods are picked like Grafana's time picker: first Month, Year or Time range, then a quick range (current month, last month, last 3 or 12 months; current year, last 3 years, all time), a single month or year, or any from–to range of months. Quick ranges follow the calendar, so a bookmarked "last 3 months" stays relative (`?period=3m`). Every page and report has its own URL (`?view=…`, `#…`).
-- English and German (the browser language decides, the switch in the header overrides it), light and dark mode, phone and tablet layout (menu as a drawer, tables that scroll sideways under a fixed first column, touch-sized controls).
+- 21 languages (the browser language decides, the language menu in the header overrides it; Arabic is laid out right to left, and browsers do not offer to machine-translate the page), light and dark mode, phone and tablet layout (menu as a drawer, tables that scroll sideways under a fixed first column, touch-sized controls).
 - Several sites: every config with data files shows up in the site selector.
 - **API:** the read-only JSON API behind the interface, described as OpenAPI 3.1 and browsable at `/api-docs` (see [API](#api)).
 - **MCP server:** lets an AI assistant such as Claude query the statistics (see [MCP server](#mcp-server)); off by default.
@@ -41,8 +41,16 @@ translated by the browser (`Intl.DisplayNames`). The world map
 
 The interface text is English in the code (`t('…')`); a translation is a
 file `web/src/locales/<lang>.json` that maps each English text to its own,
-registered in `web/src/i18n.js`. `npm test` fails when a translation misses a
-text or keeps one the interface no longer uses.
+listed in `LANGS` in `web/src/i18n.js` with its own name, its locale for
+numbers and dates and, for a right-to-left language, `dir: 'rtl'`. `npm test`
+fails when a translation misses a text, keeps one the interface no longer uses,
+or a language in the menu has no file.
+
+Languages: English, Deutsch, Русский, Español, Français, Português, Nederlands,
+Dansk, Polski, Português (Brasil), Српски, 繁體中文, 简体中文, 日本語, 한국어,
+العربية, Türkçe, Italiano, Українська, Čeština, Svenska. Labels the server
+takes from the AWStats tables (operating systems, browsers, file types, HTTP
+status texts, duration and size ranges) stay English.
 
 ## Requirements
 
