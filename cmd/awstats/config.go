@@ -8,6 +8,8 @@ import (
 	"regexp"
 	"strconv"
 	"strings"
+	"time"
+	_ "time/tzdata" // zone names for the timezone plugin; the Alpine image has no zoneinfo
 )
 
 // config holds the awstats.<site>.conf values the update process uses, after the
@@ -34,6 +36,7 @@ type config struct {
 	LevelForWorms                                                    int
 	NbOfLinesForCorruptedLog                                         int
 	MaxNbOf                                                          map[string]int
+	TimeZone                                                         *time.Location // LoadPlugin="timezone ..."
 }
 
 var envVar = regexp.MustCompile(`__([^\s_]+(?:_[^\s_]+)*)__`)
@@ -92,6 +95,9 @@ func parseConfigFile(path string, level int, into map[string]string, mainFile st
 		value = strings.TrimPrefix(value, `"`)
 		value = regexp.MustCompile(`";?$`).ReplaceAllString(value, "")
 		value = expandEnv(value)
+		if param == "LoadPlugin" && into[param] != "" { // a config can load several plugins
+			value = into[param] + "\n" + value
+		}
 		into[param] = value
 	}
 	return sc.Err()
@@ -281,12 +287,39 @@ func loadConfig(path string) (*config, error) {
 			c.MaxNbOf[k] = n
 		}
 	}
-	for _, k := range []string{"ExtraSectionName1", "LoadPlugin"} {
-		if _, ok := raw[k]; ok {
-			fmt.Fprintf(os.Stderr, "Warning: %s is set in %s; extra sections and plugins are not supported and are ignored.\n", k, path)
+	if _, ok := raw["ExtraSectionName1"]; ok {
+		fmt.Fprintf(os.Stderr, "Warning: ExtraSectionName1 is set in %s; extra sections are not supported and are ignored.\n", path)
+	}
+	for _, pl := range strings.Split(get("LoadPlugin"), "\n") {
+		name, arg, _ := strings.Cut(strings.TrimSpace(pl), " ")
+		switch name {
+		case "":
+		case "timezone":
+			loc, err := pluginZone(strings.TrimSpace(arg))
+			if err != nil {
+				return nil, fmt.Errorf("LoadPlugin=%q in %s: %w", pl, path, err)
+			}
+			c.TimeZone = loc
+		case "decodeutfkeys": // the web interface decodes search keys itself
+		default:
+			fmt.Fprintf(os.Stderr, "Warning: LoadPlugin=%q is set in %s; this plugin is not supported and is ignored.\n", pl, path)
 		}
 	}
 	return c, nil
+}
+
+var reHours = regexp.MustCompile(`^[-+]?\d{1,2}$`)
+
+// pluginZone is the target zone of the timezone plugin: the local zone, a fixed
+// difference to GMT in hours ("+2") or a zone name ("Europe/Berlin").
+func pluginZone(arg string) (*time.Location, error) {
+	switch {
+	case arg == "":
+		return time.Local, nil
+	case reHours.MatchString(arg):
+		return time.FixedZone(arg, int(pint(arg))*3600), nil
+	}
+	return time.LoadLocation(arg)
 }
 
 // findConfig looks for awstats.<name>.conf like awstats.pl does.

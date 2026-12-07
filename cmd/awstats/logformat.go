@@ -13,21 +13,21 @@ type logFormat struct {
 	vh, host, hostr, logname, date, method, url, code   int
 	size, referer, agent, query, gzipin, gzipout, ratio int
 	ratioIsGzip                                         bool
-	cluster, rqtime, nfields                            int
+	cluster, rqtime, nfields, tz                        int
 	platformVersion                                     int // Sec-CH-UA-Platform-Version, -1 = absent
 }
 
 func newLogFormat(format, sep string) (*logFormat, error) {
 	f := &logFormat{vh: -1, host: -1, hostr: -1, logname: -1, date: -1, method: -1, url: -1, code: -1,
-		size: -1, referer: -1, agent: -1, query: -1, gzipin: -1, gzipout: -1, ratio: -1, cluster: -1, rqtime: -1, platformVersion: -1}
+		size: -1, referer: -1, agent: -1, query: -1, gzipin: -1, gzipout: -1, ratio: -1, cluster: -1, rqtime: -1, tz: -1, platformVersion: -1}
 	var pat string
 	switch format {
 	case "1", "6":
-		pat = `([^ ]+) [^ ]+ ([^\/\[]+) \[([^ ]+) [^ ]+\] \"([^ ]+) ([^ ]+)(?: [^\"]+|)\" ([\d|-]+) ([\d|-]+) \"(.*?)\" \"([^\"]*)\"`
-		f.host, f.logname, f.date, f.method, f.url, f.code, f.size, f.referer, f.agent = 0, 1, 2, 3, 4, 5, 6, 7, 8
+		pat = `([^ ]+) [^ ]+ ([^\/\[]+) \[([^ ]+) ([^ ]+)\] \"([^ ]+) ([^ ]+)(?: [^\"]+|)\" ([\d|-]+) ([\d|-]+) \"(.*?)\" \"([^\"]*)\"`
+		f.host, f.logname, f.date, f.tz, f.method, f.url, f.code, f.size, f.referer, f.agent = 0, 1, 2, 3, 4, 5, 6, 7, 8, 9
 	case "4":
-		pat = `([^ ]+) [^ ]+ (.+) \[([^ ]+) [^ ]+\] \"([^ ]+) (.+) [^\"]+\" ([\d|-]+) ([\d|-]+)`
-		f.host, f.logname, f.date, f.method, f.url, f.code, f.size = 0, 1, 2, 3, 4, 5, 6
+		pat = `([^ ]+) [^ ]+ (.+) \[([^ ]+) ([^ ]+)\] \"([^ ]+) (.+) [^\"]+\" ([\d|-]+) ([\d|-]+)`
+		f.host, f.logname, f.date, f.tz, f.method, f.url, f.code, f.size = 0, 1, 2, 3, 4, 5, 6, 7
 	case "2", "3", "5", "json":
 		return nil, fmt.Errorf("LogFormat=%s is not supported yet; use 1, 4 or a personalized format string", format)
 	default:
@@ -104,7 +104,7 @@ func (f *logFormat) personalized(format, sep string) (string, error) {
 			pat.WriteString(`([^\/\[]+)`)
 		case has("%time1"), has("%time1b"):
 			f.date = next()
-			next() // tz
+			f.tz = next()
 			pat.WriteString(`\[([^` + ns + `]+)( [^` + ns + `]+)?\]`)
 		case has("%time2"):
 			f.date = next()
@@ -117,7 +117,7 @@ func (f *logFormat) personalized(format, sep string) (string, error) {
 			pat.WriteString(`(\d+)`)
 		case has("%time5"):
 			f.date = next()
-			next() // tz
+			f.tz = next()
 			pat.WriteString(`([^` + ns + `]+T[^` + ns + `]+)(Z|[-+\.]\d\d[:\.\dZ]*)?`)
 		case has("%time6"):
 			f.date = next()

@@ -260,8 +260,12 @@ func matchAny(res []*regexp.Regexp, s string) bool {
 }
 
 // parseDate mirrors the date handling of the main loop. It returns day, month, year, h, m, s as
-// strings plus ok=false for a corrupted date.
-func parseDate(d string) ([]string, bool) {
+// strings plus ok=false for a corrupted date. With loc (the timezone plugin) the time is moved
+// from the offset tz of the log (or the one at the end of d, else GMT) to loc.
+func parseDate(d, tz string, loc *time.Location) ([]string, bool) {
+	if loc != nil && tz == "" {
+		tz = reTrailingOffset.FindString(d)
+	}
 	if strings.Contains(d, ",") { // %time6 "mm/dd/yyyy, hh:mm:ss"
 		d = strings.Replace(d, ",", "", 1)
 		sp := strings.Fields(d)
@@ -306,6 +310,9 @@ func parseDate(d string) ([]string, bool) {
 	switch {
 	case !truthy(p[1]): // unix timestamp
 		t := time.Unix(pint(orig), 0)
+		if loc != nil {
+			t, loc = t.In(loc), nil // already absolute, no offset to apply
+		}
 		p = []string{fmt.Sprint(t.Day()), fmt.Sprint(int(t.Month())), fmt.Sprint(t.Year()),
 			fmt.Sprint(t.Hour()), fmt.Sprint(t.Minute()), fmt.Sprint(t.Second())}
 	case len(p[0]) == 4:
@@ -329,7 +336,31 @@ func parseDate(d string) ([]string, bool) {
 	if pint(p[1]) <= 0 {
 		return nil, false
 	}
+	if loc != nil {
+		t := time.Date(int(pint(p[2])), time.Month(pint(p[1])), int(pint(p[0])), int(pint(p[3])), int(pint(p[4])),
+			int(pint(p[5])), 0, time.FixedZone("", offsetSeconds(tz))).In(loc)
+		p = []string{fmt.Sprint(t.Day()), fmt.Sprint(int(t.Month())), fmt.Sprint(t.Year()),
+			fmt.Sprint(t.Hour()), fmt.Sprint(t.Minute()), fmt.Sprint(t.Second())}
+	}
 	return p, true
+}
+
+var (
+	reTrailingOffset = regexp.MustCompile(`(Z|[-+]\d\d:?\d\d)$`)
+	reOffset         = regexp.MustCompile(`^([-+])(\d\d):?(\d\d)`)
+)
+
+// offsetSeconds reads a UTC offset like +0100, -05:00 or Z; anything else counts as GMT.
+func offsetSeconds(tz string) int {
+	m := reOffset.FindStringSubmatch(strings.TrimSpace(tz))
+	if m == nil {
+		return 0
+	}
+	s := int(pint(m[2])*3600 + pint(m[3])*60)
+	if m[1] == "-" {
+		s = -s
+	}
+	return s
 }
 
 // processLine handles one log line. It returns errFormat when the log does not match LogFormat at all.
@@ -381,7 +412,7 @@ func (u *updater) processLine(line string, lineOffset, baseLineNb int64) error {
 		return nil
 	}
 
-	dp, ok := parseDate(field[f.date])
+	dp, ok := parseDate(field[f.date], get(f.tz), c.TimeZone)
 	if !ok {
 		u.corrupted++
 		return nil

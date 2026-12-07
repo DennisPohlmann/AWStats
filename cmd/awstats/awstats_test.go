@@ -269,3 +269,45 @@ func TestPlatformVersion(t *testing.T) {
 		}
 	}
 }
+
+func TestTimezonePlugin(t *testing.T) {
+	berlin, err := pluginZone("Europe/Berlin")
+	if err != nil {
+		t.Fatal(err)
+	}
+	plus2, _ := pluginZone("+2")
+	for _, c := range []struct {
+		d, tz string
+		loc   *time.Location
+		want  string
+	}{
+		{"07/Dec/2026:17:00:00", "+0100", nil, "07 12 2026 17 00 00"}, // no plugin: as logged
+		{"07/Dec/2026:17:00:00", "+0100", berlin, "7 12 2026 17 0 0"}, // local time log stays
+		{"07/Dec/2026:16:00:00", "+0000", berlin, "7 12 2026 17 0 0"}, // GMT log, winter
+		{"07/Jul/2026:16:00:00", "+0000", berlin, "7 7 2026 18 0 0"},  // GMT log, summer time
+		{"2026-12-31 23:30:00", "", berlin, "1 1 2027 0 30 0"},        // no offset: GMT, next year
+		{"2026-12-07T17:00:00+01:00", "", plus2, "7 12 2026 18 0 0"},  // offset at the end, fixed zone
+		{"1796659200", "", berlin, "7 12 2026 17 0 0"},                // unix time is absolute
+	} {
+		p, ok := parseDate(c.d, c.tz, c.loc)
+		if got := strings.Join(p, " "); !ok || got != c.want {
+			t.Errorf("parseDate(%q, %q, %v) = %q, %v; want %q", c.d, c.tz, c.loc, got, ok, c.want)
+		}
+	}
+}
+
+func TestLoadPluginLines(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "awstats.test.conf")
+	conf := "LogFile=\"/dev/null\"\nLogFormat=1\nSiteDomain=\"example.com\"\nDirData=\"/tmp\"\n" +
+		"LoadPlugin=\"timezone Europe/Berlin\"\nLoadPlugin=\"decodeutfkeys\"\n"
+	if err := os.WriteFile(path, []byte(conf), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	c, err := loadConfig(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if c.TimeZone == nil || c.TimeZone.String() != "Europe/Berlin" {
+		t.Errorf("TimeZone = %v, want Europe/Berlin", c.TimeZone)
+	}
+}
