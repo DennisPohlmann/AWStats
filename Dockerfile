@@ -23,7 +23,7 @@
 # AWSTATS_LOG_FILES). Countries and cities of IP addresses: set
 # AWSTATS_GEOIP_DB (and AWSTATS_GEOIP_DOWNLOAD=1) for the updater, see the
 # section "IP geolocation" in README.md. The web image also serves the API,
-# its reference at /api-docs and, with -e AWSTATS_MCP=true, an MCP server at
+# its reference at /api and, with -e AWSTATS_MCP=true, an MCP server at
 # /mcp (stdio: docker exec -i awstats node server/mcp.js). See README.md and
 # webui/README.md.
 

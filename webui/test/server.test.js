@@ -135,9 +135,11 @@ test('HTTP: OpenAPI document, API docs page, read-only methods', async () => {
     assert.strictEqual((await fetch(base + '/api/sites?x=1')).status, 400);
     const page = await fetch(base + '/');
     assert.match(page.headers.get('content-security-policy') || '', /frame-ancestors 'none'/);
-    const r = await fetch(base + '/api-docs/', { redirect: 'manual' });
-    assert.strictEqual(r.status, 301);
-    assert.strictEqual(r.headers.get('location'), '../api-docs');
+    const docs = await fetch(base + '/api');
+    assert.doesNotMatch(docs.headers.get('content-type') || '', /json/); // the page (or "web UI not built" without a build), not the data API
+    const r = await fetch(base + '/api/', { redirect: 'manual' });
+    assert.deepStrictEqual([r.status, r.headers.get('location')], [301, '../api']);
+    assert.doesNotMatch(await (await fetch(base + '/api-docs')).text(), /<title>AWStats API</); // gone: the web interface answers
     assert.strictEqual((await fetch(base + '/mcp', { method: 'POST', body: '{}' })).status, 404); // MCP is off by default
   } finally { server.close(); }
 });

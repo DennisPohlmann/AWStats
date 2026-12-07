@@ -40,7 +40,7 @@ Not supported (any more): `LogFormat` 2, 3 and 5, mail and ftp logs
 - Country flags, a world map of the countries, operating system and browser icons; 21 languages, Arabic right to left.
 - IP search across the raw logs, rotated `.gz` files included.
 - Several sites, light and dark mode, phone and tablet layout.
-- A documented read-only JSON API (OpenAPI, browsable at `/api-docs`) and an MCP server, so scripts and AI assistants such as Claude can query the statistics; each can be switched off.
+- A documented read-only JSON API (OpenAPI, browsable at `/api`) and an MCP server, so scripts and AI assistants such as Claude can query the statistics; each can be switched off.
 - Runs as a container (`ghcr.io/dennispohlmann/awstats`) or with Node.js behind a reverse proxy.
 
 Details: [webui/README.md](webui/README.md).
@@ -56,7 +56,7 @@ The images show the test data of `webui/testdata`.
 | ![Days of the month in dark mode](docs/screenshots/ui-3-days-dark.png) | ![Forecast in German](docs/screenshots/ui-4-forecast-de.png) |
 | Days of the month, dark mode | Forecast, German interface |
 | ![The interface on a phone](docs/screenshots/ui-5-phone.png) | ![API reference](docs/screenshots/api-1-reference.png) |
-| On a phone | API reference at `/api-docs` |
+| On a phone | API reference at `/api` |
 | ![An endpoint in the API reference](docs/screenshots/api-2-endpoint.png) | ![Test request in the API reference](docs/screenshots/api-3-test-request.png) |
 | One endpoint with parameters and an example answer | A test request from the API reference |
 | ![MCP Inspector connected](docs/screenshots/mcp-1-connected.png) | ![get_report over MCP](docs/screenshots/mcp-2-get-report.png) |
@@ -186,7 +186,7 @@ Version 10 keeps the data files, the configs and the container mounts of
   each once and in its documented format; unknown or repeated parameters get
   400, extra path segments 404, methods other than GET and HEAD 405, and
   `limit` must be at least 1. Check scripts against the OpenAPI document at
-  `/api-docs`. Prefer the versioned base `api/v1/`; `api/` answers the same.
+  `/api` (`/api-docs` in 10.0). Prefer the versioned base `api/v1/`; `api/` answers the same.
 - **Rate limit.** `/api` and `/mcp` answer 429 after 300 requests a minute
   per user. Raise it with `AWSTATS_RATE_LIMIT`, or set `0` to switch it off.
 - **No German labels in the API.** 9.x sent German texts for the origin of

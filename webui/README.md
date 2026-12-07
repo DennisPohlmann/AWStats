@@ -28,7 +28,7 @@ order and under the same menu on the left, with a fresh design:
 - Periods are picked like Grafana's time picker: first Month, Year or Time range, then a quick range (current month, last month, last 3 or 12 months; current year, last 3 years, all time), a single month or year, or any from–to range of months. Quick ranges follow the calendar, so a bookmarked "last 3 months" stays relative (`?period=3m`). Every page and report has its own URL (`?view=…`, `#…`).
 - 21 languages (the browser language decides, the language menu in the header overrides it; Arabic is laid out right to left, and browsers do not offer to machine-translate the page), light and dark mode, phone and tablet layout (menu as a drawer, tables that scroll sideways under a fixed first column, touch-sized controls).
 - Several sites: every config with data files shows up in the site selector.
-- **API:** the read-only JSON API behind the interface, described as OpenAPI 3.1 and browsable at `/api-docs` (see [API](#api)).
+- **API:** the read-only JSON API behind the interface, described as OpenAPI 3.1 and browsable at `/api` (see [API](#api)).
 - **MCP server:** lets an AI assistant such as Claude query the statistics (see [MCP server](#mcp-server)); off by default.
 
 Labels (browsers, operating systems and their families, robots, search
@@ -112,7 +112,7 @@ AWSTATS_DATA_DIR=/var/lib/awstats AWSTATS_CONF_DIR=/etc/awstats npm start
 | `PORT` / `HOST` | `3000` / `127.0.0.1` | Listen address. |
 | `AWSTATS_WEBUI` | `true` | `false` switches the web interface off (the API can stay on). |
 | `AWSTATS_API` | `true` | `false` switches the API off, and with it the web interface and the API docs, which need it. |
-| `AWSTATS_API_DOCS` | `true` | `false` switches the API reference `/api-docs` and `/api/openapi.json` off. |
+| `AWSTATS_API_DOCS` | `true` | `false` switches the API reference `/api` and `/api/openapi.json` off. |
 | `AWSTATS_MCP` | `false` | `true` switches the MCP endpoint `/mcp` on. It works without the API. |
 | `AWSTATS_MCP_TOKEN` | – | Optional: `/mcp` then requires `Authorization: Bearer <token>`. |
 | `AWSTATS_MCP_TOKEN_FILE` | – | The same token read from a file, e.g. a Docker or Podman secret (preferred over the variable). |
@@ -214,7 +214,7 @@ curl -u admin 'https://stats.example.com/api/v1/example.com/list/DOMAIN?from=202
 ```
 
 The full description is the OpenAPI 3.1 document at `api/openapi.json`
-([`server/openapi.json`](server/openapi.json)); `/api-docs` shows it with
+([`server/openapi.json`](server/openapi.json)); `/api` shows it with
 [Scalar](https://github.com/scalar/scalar), including a "Test request" button.
 The page is part of the built interface and loads nothing from other servers
 (no fonts, telemetry, request proxy or AI agent of Scalar). `AWSTATS_API_DOCS=false`

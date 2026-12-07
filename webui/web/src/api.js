@@ -1,4 +1,4 @@
-// API reference page (/api-docs), rendered by Scalar from server/openapi.json.
+// API reference page (/api), rendered by Scalar from server/openapi.json.
 import { createApiReference } from '@scalar/api-reference';
 import '@scalar/api-reference/style.css';
 

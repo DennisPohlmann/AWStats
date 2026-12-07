@@ -246,7 +246,8 @@ const route = p => p.replace(/^(\/api(?:\/v1)?\/[^/]+\/ip\/).*/, '$1{host}');
 
 const server = http.createServer(async (req, res) => {
   const url = new URL(req.url, 'http://x');
-  const isApi = url.pathname === '/api' || url.pathname.startsWith('/api/');
+  // /api itself is the API reference; /api/... the data (/api/v1/... versioned)
+  const isApi = url.pathname.startsWith('/api/') && url.pathname !== '/api/';
   secure(res, isApi || url.pathname === '/mcp' ? 'data' : url.pathname.startsWith('/assets/') ? 'asset' : 'page');
   if (isApi) {
     const t0 = Date.now(), who = principal(req);
@@ -282,14 +283,14 @@ const server = http.createServer(async (req, res) => {
       res.writeHead(200, { 'content-type': 'application/json; charset=utf-8' });
       return res.end(body);
     }
-    // API reference (Scalar). Without a trailing slash, so its relative asset and API URLs also work under a path prefix.
-    if (url.pathname === '/api-docs/') { res.writeHead(301, { location: '../api-docs' }); return res.end(); }
+    // API reference (Scalar) at /api. Without a trailing slash, so its relative asset and API URLs also work under a path prefix.
+    if (url.pathname === '/api/') { res.writeHead(301, { location: '../api' }); return res.end(); }
     // static files of the built web UI, SPA fallback to index.html
-    let file = path.normalize(path.join(WEB_DIR, url.pathname === '/api-docs' ? 'api-docs.html' : url.pathname));
+    let file = path.normalize(path.join(WEB_DIR, url.pathname === '/api' ? 'api.html' : url.pathname));
     if (!file.startsWith(WEB_DIR + path.sep) || !fs.existsSync(file) || fs.statSync(file).isDirectory()) file = path.join(WEB_DIR, 'index.html');
     const page = path.relative(WEB_DIR, file);
     if (page === 'index.html' && !WEBUI) throw httpError(404, 'web interface switched off (AWSTATS_WEBUI or AWSTATS_API)');
-    if (page === 'api-docs.html' && !API_DOCS) throw httpError(404, 'API docs switched off (AWSTATS_API_DOCS or AWSTATS_API)');
+    if (page === 'api.html' && !API_DOCS) throw httpError(404, 'API docs switched off (AWSTATS_API_DOCS or AWSTATS_API)');
     if (!fs.existsSync(file)) { res.writeHead(404); return res.end('web UI not built: run "npm run build"'); }
     res.writeHead(200, { 'content-type': MIME[path.extname(file)] || 'application/octet-stream' });
     fs.createReadStream(file).pipe(res);
