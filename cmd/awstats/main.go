@@ -41,6 +41,7 @@ func main() {
 		all        = flag.Bool("all", false, "update every awstats.<name>.conf in -configdir (default /etc/awstats)")
 		every      = flag.Duration("every", 0, "repeat the update at this interval, e.g. -every=1h (default: run once)")
 		geoDB      = flag.String("geoipdb", os.Getenv("AWSTATS_GEOIP_DB"), "MMDB file for countries and cities of IP addresses, e.g. DB-IP IP to City Lite (default $AWSTATS_GEOIP_DB)")
+		backfill   = flag.Bool("geoipbackfill", false, "recompute countries and cities of all data files of the config(s) from their hosts with -geoipdb, keeping <file>.bak, and exit")
 		geoDL      = flag.Bool("geoipdownload", os.Getenv("AWSTATS_GEOIP_DOWNLOAD") == "1", "download DB-IP IP to City Lite to -geoipdb once a month (default: $AWSTATS_GEOIP_DOWNLOAD=1)")
 	)
 	flag.CommandLine.Init(os.Args[0], flag.ContinueOnError)
@@ -87,14 +88,18 @@ func main() {
 			if *all {
 				fmt.Printf("Update for config %q\n", n)
 			}
-			if err := run(n, *configDir, *logFile, time.Now(), os.Stdout); err != nil {
+			do := func() error { return run(n, *configDir, *logFile, time.Now(), os.Stdout) }
+			if *backfill {
+				do = func() error { return geoBackfill(n, *configDir) }
+			}
+			if err := do(); err != nil {
 				fmt.Fprintln(os.Stderr, "Error:", err)
 				ok = false
 			}
 		}
 		return ok
 	}
-	if *every <= 0 {
+	if *every <= 0 || *backfill {
 		if !update() {
 			os.Exit(1)
 		}

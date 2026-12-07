@@ -224,3 +224,65 @@ func TestGeoDownload(t *testing.T) {
 		t.Errorf("requests %v", hits)
 	}
 }
+
+// -geoipbackfill gives an old data file countries and cities from its hosts and leaves the
+// other sections as they were.
+func TestGeoBackfill(t *testing.T) {
+	dir := t.TempDir()
+	resetGeo(t, "", false) // the old file is written without a database
+	lines := `1.2.3.4 - - [01/Oct/2026:10:00:00 +0000] "GET / HTTP/1.1" 200 100 "-" "Mozilla/5.0 (X11; Linux x86_64; rv:140.0) Gecko/20100101 Firefox/140.0"
+1.2.3.4 - - [01/Oct/2026:10:00:01 +0000] "GET /a.css HTTP/1.1" 200 50 "-" "Mozilla/5.0 (X11; Linux x86_64; rv:140.0) Gecko/20100101 Firefox/140.0"
+5.6.7.8 - - [01/Oct/2026:10:00:01 +0000] "GET / HTTP/1.1" 200 100 "-" "Mozilla/5.0 (X11; Linux x86_64; rv:140.0) Gecko/20100101 Firefox/140.0"
+9.9.9.9 - - [01/Oct/2026:10:00:02 +0000] "GET / HTTP/1.1" 200 100 "-" "Mozilla/5.0 (X11; Linux x86_64; rv:140.0) Gecko/20100101 Firefox/140.0"
+`
+	if err := os.WriteFile(filepath.Join(dir, "edge.log"), []byte(lines), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	update(t, "edge", dir, dir)
+	file := filepath.Join(dir, "awstats102026.edge.txt")
+	orig, _ := os.ReadFile(file)
+	before := rowsOf(t, file, false)
+
+	db := filepath.Join(dir, "city.mmdb")
+	if err := os.WriteFile(db, testMMDB(time.Now()), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	resetGeo(t, db, false)
+	geoRefresh(time.Now())
+	t.Setenv("AWSTATS_DATA", dir)
+	for run := 0; run < 2; run++ { // a second run gives the same file
+		if err := geoBackfill("edge", "testdata/conf"); err != nil {
+			t.Fatal(err)
+		}
+	}
+	after := rowsOf(t, file, false)
+	for sec := range merged(before, after) {
+		if sec == "DOMAIN" || sec == geoCitySection {
+			continue
+		}
+		if strings.Join(before[sec], "\n") != strings.Join(after[sec], "\n") {
+			t.Errorf("section %s changed", sec)
+		}
+	}
+	if got, want := strings.Join(after["DOMAIN"], "|"), "de 1 2 150|fr 1 1 100|ip 1 1 100"; got != want {
+		t.Errorf("DOMAIN %q, want %q", got, want)
+	}
+	if got, want := strings.Join(after[geoCitySection], "|"), "DE_M%C3%BCnchen_Bavaria 1 2 150 20261001100000"; got != want {
+		t.Errorf("%s %q, want %q", geoCitySection, got, want)
+	}
+	if bak, _ := os.ReadFile(file + ".bak"); !bytes.Equal(bak, orig) {
+		t.Error(".bak is not the original file")
+	}
+	// Every MAP position points to its BEGIN_ line.
+	b, _ := os.ReadFile(file)
+	df, _ := readDataFile(file)
+	for _, r := range df.sections["MAP"] {
+		name, pos := strings.TrimPrefix(r[0], "POS_"), fi(r, 1)
+		if !bytes.HasPrefix(b[pos:], []byte("BEGIN_"+name+" ")) {
+			t.Errorf("POS_%s %d points to %q", name, pos, b[pos:min(len(b), int(pos)+20)])
+		}
+	}
+	if od, _ := readDataFile(file + ".bak"); len(df.sections["MAP"]) != len(od.sections["MAP"])+1 {
+		t.Errorf("MAP has %d entries, the original %d", len(df.sections["MAP"]), len(od.sections["MAP"]))
+	}
+}
