@@ -244,3 +244,34 @@ export function useApi(url) {
   }, [url]);
   return state;
 }
+
+// True once `on` has lasted `ms`: a fast load shows no spinner and no dimming, so nothing flickers.
+export function useSlow(on, ms = 200) {
+  const [slow, setSlow] = useState(false);
+  useEffect(() => {
+    setSlow(false);
+    if (!on) return;
+    const id = setTimeout(() => setSlow(true), ms);
+    return () => clearTimeout(id);
+  }, [on, ms]);
+  return on && slow;
+}
+
+// Wraps content that is being fetched. A slow first load shows grey placeholder bars that "breathe";
+// a reload keeps the old content, dimmed. Screen readers hear the status text, outside the aria-busy part.
+export function Loading({ on, has, rows = 12, label, as: Tag = 'div', className = '', children }) {
+  const slow = useSlow(on);
+  return (
+    <>
+      <div className="sr-only" role="status">{slow ? label || t('Loading data …') : ''}</div>
+      <Tag className={`${className} ${slow && has ? 'loading' : ''}`.trim() || undefined} aria-busy={slow || undefined}>
+        {slow && !has ? <div className="skeleton" aria-hidden="true">{Array.from({ length: rows }, (_, i) => <span key={i} className="skel-line" />)}</div> : children}
+      </Tag>
+    </>
+  );
+}
+
+// Small spinner ring next to a control whose data is loading.
+export function Pending({ on }) {
+  return useSlow(on) ? <span className="pending" aria-hidden="true" /> : null;
+}

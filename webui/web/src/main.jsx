@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import './style.css';
-import { css, useApi } from './ui.jsx';
+import { css, useApi, useSlow, Loading, Pending } from './ui.jsx';
 import { t, ym, date, LANGS, currentLang, setLang } from './i18n.js';
 import * as R from './reports.jsx';
 import { listFor, FullList, Versions, HostDetail, Forecast } from './lists.jsx';
@@ -64,14 +64,15 @@ function resolvePeriod(id, months, now) {
   return resolvePeriod('cm', months, now);
 }
 
-function PeriodPicker({ months, period, set }) {
+function PeriodPicker({ months, period, set, busy }) {
+  const slow = useSlow(busy);
   const now = thisMonth();
   const list = period.kind === 'range' ? [] : choices(period.kind, months, now);
   const opts = l => l.map(c => <option key={c.id} value={c.id}>{c.label}</option>);
   const avail = [...new Set([...months, period.from, period.to])].sort().reverse();
   const range = (from, to) => set(`r${[from, to].sort().join('-')}`);
   return (
-    <div className="period" role="group" aria-label={t('Reported period')}>
+    <div className="period" role="group" aria-label={t('Reported period')} aria-busy={slow || undefined}>
       <select aria-label={t('Period type')} value={period.kind}
         onChange={e => set(e.target.value === 'month' ? 'cm' : e.target.value === 'year' ? 'cy' : `r${period.from}-${period.to}`)}>
         <option value="month">{t('Month')}</option><option value="year">{t('Year')}</option><option value="range">{t('Time range')}</option>
@@ -89,6 +90,7 @@ function PeriodPicker({ months, period, set }) {
         </select>
       )}
       {period.kind !== 'range' && period.from !== period.to && <span className="muted span">{span(period.from, period.to)}</span>}
+      <Pending on={busy} />
     </div>
   );
 }
@@ -305,11 +307,11 @@ function App() {
             <h1>{siteLabel}</h1>
             {d && <span className="muted">{t('Last update')}: {date(d.general.LastUpdate)}</span>}
           </div>
-          {activePeriod && <PeriodPicker months={months} period={activePeriod} set={id => update({ period: id })} />}
+          {activePeriod && <PeriodPicker months={months} period={activePeriod} set={id => update({ period: id })} busy={summary.loading} />}
           <LangMenu onChange={() => setLangTick(x => x + 1)} />
           <span className="theme">{themeSelect}</span>
         </header>
-        <main className={summary.loading ? 'loading' : ''}>
+        <Loading as="main" on={sites.loading || summary.loading} has={!!d || !!detail} rows={20}>
           {summary.error && <p className="error">{summary.error.message}</p>}
           {detail ? (
             <section className="report detail">
@@ -350,7 +352,7 @@ function App() {
               {R.has(d.sections.CLUSTER) && <R.Clusters d={d} />}
             </>
           )}
-        </main>
+        </Loading>
       </div>
     </div>
   );

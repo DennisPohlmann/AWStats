@@ -46,6 +46,7 @@
   "Yes": "是",
   "No": "否",
   "Searching the log files …": "正在搜尋日誌檔 …",
+  "Loading data …": "正在載入資料 …",
   "Monthly values (AWStats)": "每月數值（AWStats）",
   "Month": "月份",
   "Requests in the logs": "日誌中的請求",

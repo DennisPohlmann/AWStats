@@ -46,6 +46,7 @@
   "Yes": "Да",
   "No": "Нет",
   "Searching the log files …": "Поиск в лог-файлах …",
+  "Loading data …": "Загрузка данных …",
   "Monthly values (AWStats)": "Значения по месяцам (AWStats)",
   "Month": "Месяц",
   "Requests in the logs": "Запросы в логах",

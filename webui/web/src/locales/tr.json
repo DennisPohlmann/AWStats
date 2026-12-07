@@ -46,6 +46,7 @@
   "Yes": "Evet",
   "No": "Hayır",
   "Searching the log files …": "Günlük dosyaları aranıyor …",
+  "Loading data …": "Veriler yükleniyor …",
   "Monthly values (AWStats)": "Aylık değerler (AWStats)",
   "Month": "Ay",
   "Requests in the logs": "Günlüklerdeki istekler",

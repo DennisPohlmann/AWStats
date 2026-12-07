@@ -14,6 +14,10 @@ contrast setting, and on small phone screens.
 - Sortable tables: each column header is a button that works with the
   keyboard, and the sorted column carries `aria-sort`, so screen readers
   announce the order.
+- Loading: a slow load is announced through a `role="status"` region
+  ("Loading data …" in the interface language), and the part being
+  replaced carries `aria-busy`. With reduced motion the placeholder bars
+  and the spinner ring do not move.
 - Charts never carry information alone: every chart has a table with the same
   values, and colors are not the only way to tell series apart.
 

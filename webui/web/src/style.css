@@ -190,7 +190,24 @@ tfoot tr.avg td:first-child, tfoot tr.others td:first-child { color: var(--muted
 .tools { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin-bottom: 12px; }
 .muted { color: var(--muted); }
 .pager { display: flex; gap: 8px; align-items: center; justify-content: flex-end; margin-top: 10px; }
-.loading { opacity: .6; }
+.loading { opacity: .6; transition: opacity .15s; }
+.sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+/* loading: grey placeholder bars that breathe, about a screen high so the page does not jump */
+.skeleton { animation: skel-breathe 1.4s ease-in-out infinite alternate; }
+main > .skeleton { min-height: 70vh; background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 18px 20px; }
+.skel-line { display: block; height: 11px; margin: 9px 0; border-radius: 3px; background: color-mix(in srgb, var(--ink) 12%, transparent); }
+.skel-line:nth-child(odd) { width: 72%; }
+.skel-line:nth-child(3n) { width: 48%; }
+@keyframes skel-breathe { to { opacity: .45; } }
+/* small ring next to a control whose data is loading */
+.pending { display: inline-block; flex: none; width: .8em; height: .8em; vertical-align: -.1em; border-radius: 50%;
+  border: 2px solid color-mix(in srgb, var(--ink) 30%, transparent); border-top-color: var(--ink); animation: pending-spin .7s linear infinite; }
+@keyframes pending-spin { to { transform: rotate(360deg); } }
+[aria-busy] > select { opacity: .55; cursor: progress; }
+@media (prefers-reduced-motion: reduce) {
+  .skeleton { animation: none; }
+  .pending { animation: none; border-top-color: color-mix(in srgb, var(--ink) 30%, transparent); }
+}
 .status { display: inline-flex; gap: 6px; align-items: center; font-family: var(--mono); font-size: 12.5px; }
 .status::before { content: ""; width: 8px; height: 8px; border-radius: 50%; background: var(--good); }
 .status.s3::before { background: var(--axis); }

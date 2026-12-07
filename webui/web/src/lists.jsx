@@ -1,7 +1,7 @@
 // The pages behind the "Full list", "Last visit", "Versions", "Unknown" … links of the classic menu.
 import { useEffect, useMemo, useState } from 'react';
 import { t, n, pct, bytes, date, ym, country } from './i18n.js';
-import { EChart, Table, MH, useApi, barOption, timeOption, sortRows } from './ui.jsx';
+import { EChart, Table, MH, useApi, barOption, timeOption, sortRows, Loading, Pending } from './ui.jsx';
 import { Flag, OsIcon, BrowserIcon } from './icons.jsx';
 import { countryCols, hostCols, loginCols, robotCols, downloadCols, pageCols, seCols, refCols, phraseCols, families, DbIp } from './reports.jsx';
 
@@ -77,13 +77,14 @@ export function FullList({ list, site, from, to, go }) {
         <input type="search" placeholder={list.host ? t('Search IP or host, e.g. 84.63.') : t('Filter')} value={q} onChange={e => setQ(e.target.value)} aria-label={t('Filter')} />
         {list.host && <button className="btn" onClick={() => go('host', { host: q.trim() })} disabled={!fullHost} title={t('Enter a complete IP address or host name')}>{t('Search this IP in the logs')}</button>}
         <span className="muted">{t('{count} entries', { count: n(total) })}</span>
+        <Pending on={r.loading} />
       </div>
       {r.error && <p className="error">{r.error.message}</p>}
       {!list.section ? <p className="empty">{t('No data for this period.')}</p> : (
-        <div className={r.loading ? 'loading' : ''}>
+        <Loading on={r.loading} has={!!r.data} rows={30}>
           <Table rows={r.data?.rows} cols={cols} sort={sort || { key: cols.find(c => c.num && !c.nosort)?.key, dir: -1 }} onSort={setSort}
             keyFn={(x, i) => Object.values(x)[0] + i} onRow={list.host ? row => go('host', { host: row.host }) : undefined} />
-        </div>
+        </Loading>
       )}
       {total > PAGE && (
         <div className="pager">
@@ -120,7 +121,7 @@ export function Versions({ kind, site, from, to }) {
   return (
     <>
       {r.error && <p className="error">{r.error.message}</p>}
-      <Table rows={flat} keyFn={(x, i) => (x._fam ? 'f-' : '') + x.id + i} cols={cols} sort={sort} onSort={setSort} />
+      <Loading on={r.loading} has={!!r.data} rows={30}><Table rows={flat} keyFn={(x, i) => (x._fam ? 'f-' : '') + x.id + i} cols={cols} sort={sort} onSort={setSort} /></Loading>
     </>
   );
 }
@@ -138,8 +139,8 @@ export function HostDetail({ site, host, c }) {
   const status = Object.entries(hits.reduce((a, h) => { if (h.status) a[h.status] = (a[h.status] || 0) + 1; return a; }, {}));
   return (
     <>
-      {d.loading && <p className="muted">{t('Searching the log files …')}</p>}
       {d.error && <p className="error">{d.error.message}</p>}
+      <Loading on={d.loading} has={!!d.data} label={t('Searching the log files …')}>
       {d.data && (
         <>
           <h3>{t('Monthly values (AWStats)')}</h3>
@@ -165,6 +166,7 @@ export function HostDetail({ site, host, c }) {
           {shown.length > max && <div className="pager"><span className="muted">{t('{shown} of {total}', { shown: n(max), total: n(shown.length) })}</span><button className="btn" onClick={() => setMax(m => m + 100)}>{t('Show 100 more')}</button></div>}
         </>
       )}
+      </Loading>
     </>
   );
 }
@@ -199,8 +201,10 @@ export function Forecast({ site, c }) {
       <div className="tools">
         <div className="seg" role="group" aria-label={t('Metric')}>{Object.entries(names).map(([k, v]) => <button key={k} aria-pressed={metric === k} onClick={() => setMetric(k)}>{v}</button>)}</div>
         <div className="seg" role="group" aria-label={t('Horizon')}>{[14, 30, 90].map(k => <button key={k} aria-pressed={days === k} onClick={() => setDays(k)}>{t('{count} days', { count: k })}</button>)}</div>
+        <Pending on={f.loading} />
       </div>
       {f.error && <p className="error">{f.error.message}</p>}
+      <Loading on={f.loading} has={!!f.data}>
       {f.data && !f.data.forecast && <p className="note">{t(f.data.note)}</p>}
       {option && (
         <>
@@ -213,6 +217,7 @@ export function Forecast({ site, c }) {
           <p className="foot">{t('Holt-Winters (trend and weekly pattern); the band is the 95 % range. Based on all daily values of this site.')}</p>
         </>
       )}
+      </Loading>
     </>
   );
 }

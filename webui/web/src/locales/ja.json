@@ -46,6 +46,7 @@
   "Yes": "はい",
   "No": "いいえ",
   "Searching the log files …": "ログファイルを検索中 …",
+  "Loading data …": "データを読み込み中 …",
   "Monthly values (AWStats)": "月別の値（AWStats）",
   "Month": "月",
   "Requests in the logs": "ログ内のリクエスト",

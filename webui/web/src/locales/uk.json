@@ -46,6 +46,7 @@
   "Yes": "Так",
   "No": "Ні",
   "Searching the log files …": "Пошук у лог-файлах …",
+  "Loading data …": "Завантаження даних …",
   "Monthly values (AWStats)": "Значення за місяцями (AWStats)",
   "Month": "Місяць",
   "Requests in the logs": "Запити в логах",
