@@ -86,3 +86,22 @@ test('the API only answers to localhost, IP addresses and allowed host names', a
     assert.strictEqual(await get('rebind.attacker.example'), 403);
   } finally { server.close(); }
 });
+
+test('summary carries the monthly history of the whole year and OS/browser families', async () => {
+  const months = (await api(['sites'], q(''))).apache;
+  const m = months.at(-1);
+  const r = await api(['apache', 'summary'], q(`from=${m}&to=${m}`));
+  assert.deepStrictEqual(r.history.map(h => h.ym), months.filter(x => x.startsWith(m.slice(0, 4))));
+  const h = r.history.find(x => x.ym === m);
+  assert.strictEqual(h.visits, r.general.TotalVisits);
+  assert.strictEqual(h.pages, r.sections.TIME.reduce((a, t) => a + t.pages, 0));
+  assert.ok(r.sections.OS.rows.some(o => o.family === 'win' && o.familyLabel === 'Windows'));
+  assert.ok(r.sections.BROWSER.rows.some(b => b.family === 'chrome'));
+});
+
+test('list filters unresolved IP addresses and sends column sums', async () => {
+  const all = await api(['apache', 'list', 'VISITOR'], q('limit=1000'));
+  const ips = await api(['apache', 'list', 'VISITOR'], q('only=ip&limit=1000'));
+  assert.ok(ips.rows.every(r => require('net').isIP(r.host)));
+  assert.strictEqual(all.sum.pages, all.rows.reduce((a, r) => a + r.pages, 0));
+});

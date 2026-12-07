@@ -1,13 +1,10 @@
 import { useEffect, useMemo, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import './style.css';
-import { EChart, Card, Table, useApi, css, timeOption, barOption, donutOption, n, pct, bytes, date, ym } from './ui.jsx';
-import { Visitors } from './visitors.jsx';
-
-const TABS = ['Übersicht', 'Besucher & IPs', 'Seiten', 'Herkunft', 'Technik', 'Robots', 'Fehler', 'Prognose'];
-const WEEKDAYS = ['Mo', 'Di', 'Mi', 'Do', 'Fr', 'Sa', 'So'];
-const METRICS = { visits: 'Besuche', pages: 'Seiten', hits: 'Hits', bandwidth: 'Bandbreite' };
-const fmtFor = m => (m === 'bandwidth' ? bytes : n);
+import { css, useApi } from './ui.jsx';
+import { t, ym, date, LANGS, currentLang, setLang } from './i18n.js';
+import * as R from './reports.jsx';
+import { listFor, FullList, Versions, HostDetail, Forecast } from './lists.jsx';
 
 const store = {
   get: k => { try { return localStorage.getItem(k); } catch { return null; } },
@@ -20,9 +17,9 @@ function useTheme() {
   useEffect(() => {
     if (theme === 'auto') delete document.documentElement.dataset.theme; else document.documentElement.dataset.theme = theme;
     store.set('theme', theme);
-    tick(t => t + 1);
+    tick(x => x + 1);
     const mq = matchMedia('(prefers-color-scheme: dark)');
-    const on = () => tick(t => t + 1);
+    const on = () => tick(x => x + 1);
     mq.addEventListener('change', on);
     return () => mq.removeEventListener('change', on);
   }, [theme]);
@@ -37,300 +34,230 @@ function periods(months) {
   const years = [...new Set(months.map(m => m.slice(0, 4)))].reverse();
   // ids carry a preset name so presets covering the same months stay distinct entries
   return [
-    { id: `cur:${last}-${last}`, label: `Aktueller Monat (${ym(last)})` },
-    { id: `3m:${back(3)}-${last}`, label: 'Letzte 3 Monate' },
-    { id: `12m:${back(12)}-${last}`, label: 'Letzte 12 Monate' },
-    { id: `all:${months[0]}-${last}`, label: 'Gesamter Zeitraum' },
-    ...years.map(y => ({ id: `y:${y}01-${y}12`, label: `Jahr ${y}` })),
+    { id: `cur:${last}-${last}`, label: t('Current month ({month})', { month: ym(last) }) },
+    { id: `3m:${back(3)}-${last}`, label: t('Last 3 months') },
+    { id: `12m:${back(12)}-${last}`, label: t('Last 12 months') },
+    { id: `all:${months[0]}-${last}`, label: t('All time') },
+    ...years.map(y => ({ id: `y:${y}01-${y}12`, label: t('Year {year}', { year: y }) })),
     ...[...months].reverse().map(m => ({ id: `m:${m}-${m}`, label: ym(m) })),
   ];
 }
 
-// Site, period and tab live in the URL, so a view can be bookmarked or shared.
-const url = new URLSearchParams(location.search);
-function useUrlState(key, initial) {
-  const [v, setV] = useState(url.get(key) || initial);
+// Site, period and page live in the URL, so a view can be bookmarked or shared.
+function useUrl() {
+  const [q, setQ] = useState(() => new URLSearchParams(location.search));
   useEffect(() => {
-    const q = new URLSearchParams(location.search);
-    if (v) q.set(key, v); else q.delete(key);
-    history.replaceState(null, '', `${location.pathname}${q.size ? '?' + q : ''}${location.hash}`);
-  }, [key, v]);
-  return [v, setV];
+    const on = () => setQ(new URLSearchParams(location.search));
+    addEventListener('popstate', on);
+    return () => removeEventListener('popstate', on);
+  }, []);
+  const update = (changes, push = false) => {
+    const next = new URLSearchParams(location.search);
+    for (const [k, v] of Object.entries(changes)) if (v) next.set(k, v); else next.delete(k);
+    const url = `${location.pathname}${next.size ? '?' + next : ''}`;
+    if (push) history.pushState(null, '', url); else history.replaceState(null, '', url + location.hash);
+    setQ(next);
+  };
+  return [q, update];
+}
+
+// The menu of the classic AWStats page: groups, reports (anchors on the main page) and their sub pages.
+function menu(d) {
+  const s = d?.sections || {};
+  const geo = Object.keys(s).filter(k => /^PLUGIN_geoip\w*_(region|city)/.test(k));
+  const errs = R.errorPages(d || { sections: {} }).filter(k => k === 'SIDER_404' || R.has(s[k]));
+  return [
+    { items: [{ id: 'summary', label: t('Summary') }] },
+    { group: t('When'), icon: '◷', items: [
+      { id: 'month', label: t('Monthly history') }, { id: 'daysofmonth', label: t('Days of month') },
+      { id: 'daysofweek', label: t('Days of week') }, { id: 'hours', label: t('Hours') }] },
+    { group: t('Who'), icon: '◉', items: [
+      { id: 'countries', label: t('Countries'), subs: [['alldomains', t('Full list')], ...geo.map(k => (/city/.test(k) ? ['cities', t('Cities')] : ['regions', t('Regions')]))] },
+      { id: 'visitors', label: t('Hosts'), subs: [['allhosts', t('Full list')], ['lasthosts', t('Last visit')], ['unknownip', t('Unresolved IP Address')]] },
+      { id: 'logins', label: t('Authenticated users'), subs: [['alllogins', t('Full list')], ['lastlogins', t('Last visit')]] },
+      { id: 'robots', label: t('Robots/Spiders visitors'), subs: [['allrobots', t('Full list')], ['lastrobots', t('Last visit')]] },
+      R.has(s.WORMS) && { id: 'worms', label: t('Worm/Virus attacks') },
+      R.has(s.EMAILSENDER) && { id: 'emailsenders', label: t('Email senders') },
+      R.has(s.EMAILRECEIVER) && { id: 'emailreceivers', label: t('Email receivers') }] },
+    { group: t('Navigation'), icon: '⇢', items: [
+      { id: 'sessions', label: t('Visits duration') },
+      R.has(s.FILESIZE) && { id: 'filesizes', label: t('Request size') },
+      R.has(s.REQUESTTIME) && { id: 'requesttimes', label: t('Request time') },
+      { id: 'filetypes', label: t('File type') },
+      { id: 'downloads', label: t('Downloads'), subs: [['downloads', t('Full list')]] },
+      { id: 'urls', label: t('Pages-URL'), subs: [['urldetail', t('Full list')], ['urlentry', t('Entry')], ['urlexit', t('Exit')]] },
+      { id: 'os', label: t('Operating Systems'), subs: [['osdetail', t('Versions')], ['unknownos', t('Unknown')]] },
+      { id: 'browsers', label: t('Browsers'), subs: [['browserdetail', t('Versions')], ['unknownbrowser', t('Unknown')]] },
+      { id: 'screensizes', label: t('Screen sizes') }] },
+    { group: t('Referrers'), icon: '↩', items: [
+      { id: 'referer', label: t('Origin'), subs: [['refererse', t('Referring search engines')], ['refererpages', t('Referring sites')]] },
+      { id: 'keys', label: t('Search'), subs: [['keyphrases', t('Search Keyphrases')], ['keywords', t('Search Keywords')]] }] },
+    { group: t('Others'), icon: '⋯', items: [
+      { id: 'compression', label: t('Web compression') }, { id: 'misc', label: t('Miscellaneous') },
+      { id: 'errors', label: t('HTTP Status codes'), subs: errs.map(k => [`errors${k.slice(6)}`, k === 'SIDER_404' ? t('Pages not found') : t('Error Hits ({code})', { code: k.slice(6) })]) },
+      R.has(s.CLUSTER) && { id: 'clusters', label: t('Cluster') }] },
+    { group: t('Extras'), icon: '✦', items: [{ view: 'forecast', label: t('Forecast') }] },
+  ].map(g => ({ ...g, items: g.items.filter(Boolean) }));
+}
+
+function Menu({ groups, view, active, goto, go }) {
+  return (
+    <nav className="menu" aria-label={t('Reports')}>
+      {groups.map((g, i) => (
+        <div className="group" key={i}>
+          {g.group && <div className="gtitle"><span aria-hidden="true">{g.icon}</span>{g.group}</div>}
+          <ul>{g.items.map(it => (
+            <li key={it.id || it.view}>
+              <a href={`#${it.id || ''}`} aria-current={(it.view ? view === it.view : !view && active === it.id) ? 'true' : undefined}
+                onClick={e => { e.preventDefault(); if (it.view) go(it.view); else goto(it.id); }}>{it.label}</a>
+              {it.subs?.length > 0 && <ul className="subs">{it.subs.map(([v, label]) => (
+                <li key={v}><a href={`?view=${v}`} aria-current={view === v ? 'true' : undefined} onClick={e => { e.preventDefault(); go(v); }}>{label}</a></li>
+              ))}</ul>}
+            </li>))}</ul>
+        </div>
+      ))}
+    </nav>
+  );
+}
+
+// Highlights the report in view.
+function useActiveSection(ids, enabled) {
+  const [active, setActive] = useState('summary');
+  useEffect(() => {
+    if (!enabled) return;
+    const els = ids.map(id => document.getElementById(id)).filter(Boolean);
+    const io = new IntersectionObserver(entries => {
+      const vis = entries.filter(e => e.isIntersecting).sort((a, b) => a.boundingClientRect.top - b.boundingClientRect.top)[0];
+      if (vis) setActive(vis.target.id);
+    }, { rootMargin: '-10% 0px -70% 0px' });
+    els.forEach(el => io.observe(el));
+    return () => io.disconnect();
+  }, [ids.join(), enabled]);
+  return active;
 }
 
 function App() {
   const [theme, setTheme] = useTheme();
+  const [, setLangTick] = useState(0);
   const c = useMemo(css, [theme, document.documentElement.dataset.theme, matchMedia('(prefers-color-scheme: dark)').matches]);
+  const [q, update] = useUrl();
+  const [open, setOpen] = useState(false);
   const sites = useApi('api/sites');
   const siteNames = Object.keys(sites.data || {});
-  const [site, setSite] = useUrlState('site', store.get('site') || '');
+  const site = q.get('site') || store.get('site') || '';
   const activeSite = siteNames.includes(site) ? site : siteNames[0];
   const ps = periods(sites.data?.[activeSite]);
-  const [period, setPeriod] = useUrlState('period', '');
+  const period = q.get('period') || '';
   // After a site switch keep the same kind of period (e.g. "last 3 months") if the exact one does not exist there.
-  const activePeriod = (ps.find(p => p.id === period) || ps.find(p => p.id.split(':')[0] === period.split(':')[0] && !/^[ym]$/.test(period.split(':')[0])) || ps[1] || ps[0])?.id;
-  const [tabParam, setTab] = useUrlState('tab', TABS[0]);
-  const tab = TABS.includes(tabParam) ? tabParam : TABS[0];
-  const [from, to] = (activePeriod || ':-').split(':')[1].split('-');
+  const activePeriod = ps.find(p => p.id === period) || ps.find(p => p.id.split(':')[0] === period.split(':')[0] && !/^[ym]$/.test(period.split(':')[0])) || ps[0];
+  const [from, to] = (activePeriod?.id || ':-').split(':')[1].split('-');
+  const view = q.get('view') || '';
   const summary = useApi(activeSite && activePeriod ? `api/${encodeURIComponent(activeSite)}/summary?from=${from}&to=${to}` : null);
+  const d = summary.data;
+  const groups = menu(d);
+  const ids = groups.flatMap(g => g.items.map(it => it.id)).filter(Boolean);
+  const active = useActiveSection(ids, !view && !!d);
 
-  if (sites.error) return <main><p className="error">API nicht erreichbar: {sites.error.message}</p></main>;
-  if (sites.data && !siteNames.length) return <main><p className="note">Keine AWStats-Datendateien gefunden. Prüfe AWSTATS_DATA_DIR.</p></main>;
+  const go = (v, params = {}) => { update({ view: v, host: params.host }, true); setOpen(false); scrollTo({ top: 0 }); };
+  const goto = id => {
+    setOpen(false);
+    if (view) update({ view: '', host: '' }, true);
+    history.replaceState(null, '', `${location.pathname}${location.search}#${id}`);
+    requestAnimationFrame(() => requestAnimationFrame(() => document.getElementById(id)?.scrollIntoView({ behavior: view ? 'auto' : 'smooth' })));
+  };
+  // a shared link with #anchor scrolls there once the data is in
+  useEffect(() => { if (d && !view && location.hash.length > 1) document.getElementById(location.hash.slice(1))?.scrollIntoView(); }, [!!d]);
+  useEffect(() => { document.title = activeSite ? `${t('Statistics for')} ${activeSite} · AWStats` : 'AWStats'; });
+
+  if (sites.error) return <main className="solo"><p className="error">{t('API not reachable: {error}', { error: sites.error.message })}</p></main>;
+  if (sites.data && !siteNames.length) return <main className="solo"><p className="note">{t('No AWStats data files found. Check AWSTATS_DATA_DIR.')}</p></main>;
+
+  const detail = view && activeSite && (() => {
+    if (view === 'forecast') return { title: t('Forecast'), sub: t('Daily values of the whole history'), body: <Forecast site={activeSite} c={c} /> };
+    if (view === 'host') return { title: t('Hosts'), sub: q.get('host'), back: 'visitors', body: <HostDetail key={q.get('host')} site={activeSite} host={q.get('host')} c={c} /> };
+    if (view === 'osdetail' || view === 'browserdetail') {
+      const os = view === 'osdetail';
+      return { title: os ? t('Operating Systems') : t('Browsers'), sub: t('Versions'), back: os ? 'os' : 'browsers', body: <Versions kind={os ? 'os' : 'browser'} site={activeSite} from={from} to={to} /> };
+    }
+    const l = listFor(view, d);
+    return l && { title: l.title(), sub: l.sub(), back: l.back, body: <FullList key={view} list={l} site={activeSite} from={from} to={to} go={go} /> };
+  })();
 
   return (
-    <>
-      <header className="top">
-        <div className="bar">
-          <div className="brand">AWStats <span>NG</span></div>
-          <label className="muted lbl" htmlFor="site">Site</label>
-          <select id="site" value={activeSite || ''} onChange={e => { setSite(e.target.value); store.set('site', e.target.value); }}>
+    <div className={`app ${open ? 'open' : ''}`}>
+      <aside className="side">
+        <div className="brand"><span className="logo" aria-hidden="true" />AWStats</div>
+        <label className="field"><span>{t('Statistics for')}</span>
+          <select value={activeSite || ''} onChange={e => { update({ site: e.target.value }); store.set('site', e.target.value); }}>
             {siteNames.map(s => <option key={s}>{s}</option>)}
           </select>
-          <label className="muted lbl" htmlFor="period">Zeitraum</label>
-          <select id="period" value={activePeriod || ''} onChange={e => setPeriod(e.target.value)}>
-            {ps.map(p => <option key={p.id} value={p.id}>{p.label}</option>)}
-          </select>
-          <div className="spacer" />
-          <select aria-label="Darstellung" value={theme} onChange={e => setTheme(e.target.value)}>
-            <option value="auto">Automatisch</option><option value="light">Hell</option><option value="dark">Dunkel</option>
-          </select>
-        </div>
-        <nav className="tabs" role="tablist">
-          {TABS.map(t => <button key={t} role="tab" aria-selected={t === tab} onClick={e => { setTab(t); e.currentTarget.scrollIntoView({ block: 'nearest', inline: 'center' }); }}>{t}</button>)}
-        </nav>
-      </header>
-      <main className={summary.loading ? 'loading' : ''}>
-        {summary.error && <p className="error">{summary.error.message}</p>}
-        {summary.data && (
-          tab === 'Übersicht' ? <Overview d={summary.data} c={c} /> :
-          tab === 'Besucher & IPs' ? <Visitors site={activeSite} from={from} to={to} d={summary.data} c={c} /> :
-          tab === 'Seiten' ? <Pages d={summary.data} c={c} /> :
-          tab === 'Herkunft' ? <Origin d={summary.data} c={c} /> :
-          tab === 'Technik' ? <Tech d={summary.data} c={c} /> :
-          tab === 'Robots' ? <Robots d={summary.data} c={c} /> :
-          tab === 'Fehler' ? <Errors d={summary.data} c={c} /> :
-          <Forecast site={activeSite} c={c} />
-        )}
-      </main>
-    </>
-  );
-}
-
-const rowsOf = s => (Array.isArray(s) ? s : s?.rows || []);
-const totalOf = s => (Array.isArray(s) ? s.length : s?.total || 0);
-const more = s => (totalOf(s) > rowsOf(s).length ? `Top ${rowsOf(s).length} von ${n(totalOf(s))}` : `${n(totalOf(s))} Einträge`);
-
-function MetricSwitch({ value, onChange, options = METRICS }) {
-  return <div className="tools" role="group" aria-label="Kennzahl">{Object.entries(options).map(([k, v]) =>
-    <button key={k} className="btn" aria-pressed={value === k} onClick={() => onChange(k)}>{v}</button>)}</div>;
-}
-
-function Overview({ d, c }) {
-  const [metric, setMetric] = useState('visits');
-  const days = d.sections.DAY || [];
-  const g = d.general;
-  const sum = k => days.reduce((s, r) => s + (r[k] || 0), 0);
-  const fmt = fmtFor(metric);
-  const byMonth = Object.values(days.reduce((a, r) => { const k = r.date.slice(0, 6); (a[k] ||= { k, v: 0 }).v += r[metric] || 0; return a; }, {}));
-  const wd = WEEKDAYS.map(() => ({ v: 0, n: 0 }));
-  for (const r of days) { const i = (new Date(Date.UTC(+r.date.slice(0, 4), +r.date.slice(4, 6) - 1, +r.date.slice(6, 8))).getUTCDay() + 6) % 7; wd[i].v += r[metric] || 0; wd[i].n++; }
-  const hours = d.sections.TIME || [];
-  const hourMetric = metric === 'visits' ? 'pages' : metric; // AWStats stores no visits per hour
-  const sessOrder = ['0s-30s', '30s-2mn', '2mn-5mn', '5mn-15mn', '15mn-30mn', '30mn-1h', '1h+'];
-  const sess = [...(d.sections.SESSION || [])].sort((a, b) => sessOrder.indexOf(a.range) - sessOrder.indexOf(b.range));
-
-  return (
-    <>
-      <div className="kpis">
-        <Kpi label="Besuche" value={n(g.TotalVisits)} />
-        <Kpi label={g.TotalUnique != null ? 'Eindeutige Besucher' : 'Verschiedene Hosts/IPs'} value={n(g.TotalUnique ?? g.DistinctHosts)} hint={g.TotalUnique == null ? 'über den ganzen Zeitraum' : undefined} />
-        <Kpi label="Seiten" value={n(sum('pages'))} />
-        <Kpi label="Hits" value={n(sum('hits'))} />
-        <Kpi label="Bandbreite" value={bytes(sum('bandwidth'))} />
-        <Kpi label="Letztes Update" value={date(g.LastUpdate, false)} hint={date(g.LastUpdate).slice(11)} />
-      </div>
-      <MetricSwitch value={metric} onChange={setMetric} />
-      <div className="grid">
-        <Card title={`${METRICS[metric]} pro Tag`} sub={`${days.length} Tage · Mausrad/Regler zum Zoomen`} wide>
-          <EChart className="chart tall" label={`${METRICS[metric]} pro Tag`} option={timeOption(c, { x: days.map(r => date(r.date, false)), series: [{ name: METRICS[metric], data: days.map(r => r[metric]), area: true }], fmt, zoom: days.length > 40 })} />
-        </Card>
-        {byMonth.length > 1 && <Card title={`${METRICS[metric]} pro Monat`}>
-          <EChart label="pro Monat" option={barOption(c, { x: byMonth.map(m => ym(m.k)), y: byMonth.map(m => m.v), name: METRICS[metric], fmt })} />
-        </Card>}
-        <Card title={`Ø ${METRICS[metric]} pro Wochentag`}>
-          <EChart label="pro Wochentag" option={barOption(c, { x: WEEKDAYS, y: wd.map(w => (w.n ? Math.round(w.v / w.n) : 0)), name: METRICS[metric], fmt })} />
-        </Card>
-        <Card title={`${METRICS[hourMetric]} nach Uhrzeit`} sub={metric === 'visits' ? 'AWStats speichert Besuche nicht pro Stunde, daher Seiten' : 'Summe über den Zeitraum'}>
-          <EChart label="nach Uhrzeit" option={barOption(c, { x: hours.map(h => `${String(h.hour).padStart(2, '0')}h`), y: hours.map(h => h[hourMetric]), name: METRICS[hourMetric], fmt: fmtFor(hourMetric) })} />
-        </Card>
-        <Card title="Besuchsdauer" sub="Anzahl Besuche je Dauer">
-          <EChart label="Besuchsdauer" option={barOption(c, { x: sess.map(s => s.range.replace(/mn/g, ' min')), y: sess.map(s => s.visits), name: 'Besuche' })} />
-        </Card>
-      </div>
-      <Card title="Tageswerte" sub="Tabelle zu den Diagrammen">
-        <details><summary>Tabelle anzeigen</summary>
-          <Table rows={days} initialSort={{ key: 'date', dir: -1 }} cols={[{ key: 'date', label: 'Tag', fmt: v => date(v, false) }, { key: 'visits', label: 'Besuche', num: true, fmt: n }, { key: 'pages', label: 'Seiten', num: true, fmt: n }, { key: 'hits', label: 'Hits', num: true, fmt: n }, { key: 'bandwidth', label: 'Bandbreite', num: true, fmt: bytes }]} />
-        </details>
-      </Card>
-    </>
-  );
-}
-
-function Kpi({ label, value, hint }) {
-  return <div className="kpi"><div className="label">{label}</div><div className="value">{value}</div>{hint && <div className="hint">{hint}</div>}</div>;
-}
-
-// Donut + full table for one AWStats section.
-function Breakdown({ title, s, c, value = 'hits', group, cols, sub }) {
-  let rows = rowsOf(s);
-  let donutRows = rows;
-  if (group) { // e.g. browser families instead of every version
-    const m = {};
-    for (const r of rows) { const k = r[group]; (m[k] ||= { label: k, [value]: 0 })[value] += r[value] || 0; }
-    donutRows = Object.values(m);
-  }
-  const total = s?.sum?.[value] ?? rows.reduce((a, r) => a + (r[value] || 0), 0); // sum over all rows, not just the top ones sent
-  return (
-    <Card title={title} sub={sub || more(s)}>
-      {donutRows.filter(r => r[value]).length > 1
-        ? <EChart label={title} option={donutOption(c, donutRows, { value: r => r[value] || 0, total })} />
-        : <p className="note">{donutRows[0] ? `100 % ${donutRows[0].label || donutRows[0].id}` : 'Keine Daten in diesem Zeitraum.'}</p>}
-      <details><summary>Alle Einträge</summary>
-        <Table rows={rows} initialSort={{ key: value, dir: -1 }} cols={cols || [
-          { key: 'label', label: 'Name', render: r => r.label || r.id }, { key: value, label: value === 'pages' ? 'Seiten' : 'Hits', num: true, fmt: n },
-          { key: '_p', label: 'Anteil', num: true, render: r => pct(r[value], total) },
-        ]} />
-      </details>
-    </Card>
-  );
-}
-
-function Pages({ d, c }) {
-  const s = d.sections;
-  const top = rowsOf(s.SIDER).slice(0, 15);
-  return (
-    <div className="grid">
-      <Card title="Meistbesuchte Seiten" sub={more(s.SIDER)} wide>
-        <EChart className="chart tall" label="Top Seiten" option={barOption(c, { x: top.map(r => r.url), y: top.map(r => r.pages), name: 'Seitenaufrufe', horizontal: true })} />
-        <Table rows={rowsOf(s.SIDER)} initialSort={{ key: 'pages', dir: -1 }} cols={[
-          { key: 'url', label: 'URL', wrap: true }, { key: 'pages', label: 'Aufrufe', num: true, fmt: n }, { key: 'bandwidth', label: 'Bandbreite', num: true, fmt: bytes },
-          { key: 'entry', label: 'Einstieg', num: true, fmt: n }, { key: 'exit', label: 'Ausstieg', num: true, fmt: n }]} />
-      </Card>
-      <Breakdown title="Dateitypen" s={s.FILETYPES} c={c} />
-      <Card title="Downloads" sub={more(s.DOWNLOADS)}>
-        <Table rows={rowsOf(s.DOWNLOADS)} initialSort={{ key: 'hits', dir: -1 }} cols={[{ key: 'url', label: 'Datei', wrap: true }, { key: 'hits', label: 'Hits', num: true, fmt: n }, { key: 'hits206', label: 'Teil (206)', num: true, fmt: n }, { key: 'bandwidth', label: 'Bandbreite', num: true, fmt: bytes }]} />
-      </Card>
-    </div>
-  );
-}
-
-function Origin({ d, c }) {
-  const s = d.sections;
-  return (
-    <div className="grid">
-      <Breakdown title="Woher die Besucher kamen" s={s.ORIGIN} c={c} value="pages" sub="Seitenaufrufe nach Herkunft" />
-      <Breakdown title="Suchmaschinen" s={s.SEREFERRALS} c={c} value="pages" />
-      <Card title="Verweisende Seiten" sub={more(s.PAGEREFS)}>
-        <Table rows={rowsOf(s.PAGEREFS)} initialSort={{ key: 'pages', dir: -1 }} cols={[{ key: 'url', label: 'Seite', wrap: true }, { key: 'pages', label: 'Seiten', num: true, fmt: n }, { key: 'hits', label: 'Hits', num: true, fmt: n }]} />
-      </Card>
-      <Card title="Suchbegriffe (Phrasen)" sub={more(s.SEARCHWORDS)}>
-        <Table rows={rowsOf(s.SEARCHWORDS).map(r => ({ ...r, phrase: decode(r.phrase) }))} initialSort={{ key: 'count', dir: -1 }} cols={[{ key: 'phrase', label: 'Phrase', wrap: true }, { key: 'count', label: 'Suchen', num: true, fmt: n }]} />
-      </Card>
-      <Card title="Suchbegriffe (Wörter)" sub={more(s.KEYWORDS)}>
-        <Table rows={rowsOf(s.KEYWORDS).map(r => ({ ...r, word: decode(r.word) }))} initialSort={{ key: 'count', dir: -1 }} cols={[{ key: 'word', label: 'Wort' }, { key: 'count', label: 'Suchen', num: true, fmt: n }]} />
-      </Card>
-    </div>
-  );
-}
-const decode = v => { try { return decodeURIComponent(String(v).replace(/\+/g, ' ')); } catch { return String(v); } };
-
-function Tech({ d, c }) {
-  const s = d.sections;
-  return (
-    <div className="grid">
-      <Breakdown title="Browser" s={s.BROWSER} c={c} group="group" sub="Donut nach Browser, Tabelle mit Versionen" />
-      <Breakdown title="Betriebssysteme" s={s.OS} c={c} />
-      <Breakdown title="Länder / Domains" s={s.DOMAIN} c={c} value="pages" sub="Ohne GeoIP-Plugin oder DNS-Lookup bleibt das meist „Unbekannt“" />
-      {rowsOf(s.SCREENSIZE).length > 0 && <Breakdown title="Bildschirmgrößen" s={s.SCREENSIZE} c={c} />}
-    </div>
-  );
-}
-
-function Robots({ d, c }) {
-  const s = d.sections;
-  const top = rowsOf(s.ROBOT).slice(0, 12);
-  return (
-    <div className="grid">
-      <Card title="Robots und Spider" sub={more(s.ROBOT)} wide>
-        {top.length > 0 && <EChart label="Robots" option={barOption(c, { x: top.map(r => r.label), y: top.map(r => r.hits), name: 'Hits', horizontal: true })} />}
-        <Table rows={rowsOf(s.ROBOT)} initialSort={{ key: 'hits', dir: -1 }} cols={[{ key: 'label', label: 'Robot' }, { key: 'hits', label: 'Hits', num: true, fmt: n }, { key: 'bandwidth', label: 'Bandbreite', num: true, fmt: bytes }, { key: 'robotsTxtHits', label: 'robots.txt', num: true, fmt: n }, { key: 'lastVisit', label: 'Letzter Besuch', fmt: v => date(v) }]} />
-      </Card>
-      {rowsOf(s.WORMS).length > 0 && <Card title="Würmer" sub={more(s.WORMS)}>
-        <Table rows={rowsOf(s.WORMS)} cols={[{ key: 'label', label: 'Wurm' }, { key: 'hits', label: 'Hits', num: true, fmt: n }, { key: 'lastVisit', label: 'Letzter Besuch', fmt: v => date(v) }]} />
-      </Card>}
-    </div>
-  );
-}
-
-function Errors({ d, c }) {
-  const s = d.sections;
-  const codes = rowsOf(s.ERRORS);
-  const errPages = Object.keys(s).filter(k => k.startsWith('SIDER_') && rowsOf(s[k]).length);
-  return (
-    <div className="grid">
-      <Card title="HTTP-Fehlercodes" sub={more(s.ERRORS)}>
-        {codes.length > 0 && <EChart label="Fehlercodes" option={barOption(c, { x: codes.map(r => String(r.code)), y: codes.map(r => r.hits), name: 'Hits', color: getComputedStyle(document.documentElement).getPropertyValue('--critical').trim() })} />}
-        <Table rows={codes} initialSort={{ key: 'hits', dir: -1 }} cols={[{ key: 'code', label: 'Code', render: r => <span className={`status s${String(r.code)[0]}`}>{r.code}</span> }, { key: 'label', label: 'Bedeutung' }, { key: 'hits', label: 'Hits', num: true, fmt: n }, { key: 'bandwidth', label: 'Bandbreite', num: true, fmt: bytes }]} />
-      </Card>
-      {errPages.map(k => (
-        <Card key={k} title={`URLs mit Fehler ${k.slice(6)}`} sub={more(s[k])}>
-          <Table rows={rowsOf(s[k])} initialSort={{ key: 'hits', dir: -1 }} cols={[{ key: 'url', label: 'URL', wrap: true }, { key: 'hits', label: 'Hits', num: true, fmt: n }, { key: 'referrer', label: 'Letzter Verweis', wrap: true }]} />
-        </Card>
-      ))}
-    </div>
-  );
-}
-
-function Forecast({ site, c }) {
-  const [metric, setMetric] = useState('visits');
-  const [days, setDays] = useState(30);
-  const f = useApi(`api/${encodeURIComponent(site)}/forecast?metric=${metric}&days=${days}`);
-  const fmt = fmtFor(metric);
-  const option = useMemo(() => {
-    if (!f.data?.forecast) return null;
-    const h = f.data.history, p = f.data.forecast;
-    const x = [...h.map(r => r.date), ...p.dates].map(v => date(v, false));
-    const pad = Array(h.length).fill(null);
-    return timeOption(c, {
-      x, fmt, zoom: true,
-      series: [
-        { name: 'Tatsächlich', data: [...h.map(r => r.value), ...Array(p.dates.length).fill(null)] },
-        // starts at the last real value so both lines connect
-        { name: 'Prognose', dashed: true, color: c.series[1], data: [...pad.slice(1), h[h.length - 1].value, ...p.mean.map(Math.round)],
-          band: [...pad.slice(1).map(() => [null, null]), [h[h.length - 1].value, h[h.length - 1].value], ...p.lower.map((lo, i) => [lo, p.upper[i]])] },
-      ],
-    });
-  }, [f.data, c, fmt]);
-  const sumFc = f.data?.forecast?.mean.reduce((a, b) => a + b, 0);
-  return (
-    <>
-      <MetricSwitch value={metric} onChange={setMetric} />
-      <div className="tools" role="group" aria-label="Horizont">{[14, 30, 90].map(k => <button key={k} className="btn" aria-pressed={days === k} onClick={() => setDays(k)}>{k} Tage</button>)}</div>
-      {f.error && <p className="error">{f.error.message}</p>}
-      {f.data && !f.data.forecast && <p className="note">{f.data.note}</p>}
-      {option && (
-        <div className="grid">
-          <div className="kpis" style={{ gridColumn: '1 / -1' }}>
-            <Kpi label={`Erwartet, nächste ${days} Tage`} value={fmt(Math.round(sumFc))} hint={METRICS[metric]} />
-            <Kpi label="Ø pro Tag (Prognose)" value={fmt(Math.round(sumFc / days))} />
-            <Kpi label="Ø pro Tag (letzte 28 Tage)" value={fmt(Math.round(f.data.history.slice(-28).reduce((a, r) => a + r.value, 0) / Math.min(28, f.data.history.length)))} />
+        </label>
+        <Menu groups={groups} view={view} active={active} goto={goto} go={go} />
+      </aside>
+      <button className="scrim" aria-label={t('Close menu')} onClick={() => setOpen(false)} />
+      <div className="content">
+        <header className="topbar">
+          <button className="btn menu-btn" aria-label={t('Menu')} aria-expanded={open} onClick={() => setOpen(o => !o)}>☰</button>
+          <div className="title">
+            <h1>{activeSite}</h1>
+            {d && <span className="muted">{t('Last update')}: {date(d.general.LastUpdate)}</span>}
           </div>
-          <Card title={`Prognose ${METRICS[metric]}`} sub="Holt-Winters (Trend + Wochenmuster), Band = 95 % Unsicherheit. Grundlage: alle Tageswerte dieser Site." wide>
-            <EChart className="chart tall" label="Prognose" option={option} />
-          </Card>
-        </div>
-      )}
-    </>
+          <label className="field inline"><span>{t('Reported period')}</span>
+            <select value={activePeriod?.id || ''} onChange={e => update({ period: e.target.value })}>
+              {ps.map(p => <option key={p.id} value={p.id}>{p.label}</option>)}
+            </select>
+          </label>
+          <div className="seg small" role="group" aria-label={t('Language')}>
+            {LANGS.map(l => <button key={l.code} aria-pressed={currentLang() === l.code} title={l.name} onClick={() => { setLang(l.code); setLangTick(x => x + 1); }}>{l.code.toUpperCase()}</button>)}
+          </div>
+          <select className="theme" aria-label={t('Theme')} value={theme} onChange={e => setTheme(e.target.value)}>
+            <option value="auto">{t('Automatic')}</option><option value="light">{t('Light')}</option><option value="dark">{t('Dark')}</option>
+          </select>
+        </header>
+        <main className={summary.loading ? 'loading' : ''}>
+          {summary.error && <p className="error">{summary.error.message}</p>}
+          {detail ? (
+            <section className="report detail">
+              <header>
+                {detail.back && <button className="link back" onClick={() => goto(detail.back)}>← {t('Back to the main page')}</button>}
+                <h2>{detail.title}{detail.sub && <span className="muted"> · {detail.sub}</span>}</h2>
+              </header>
+              {detail.body}
+            </section>
+          ) : d && (
+            <>
+              <R.Summary d={d} periodLabel={activePeriod?.label} />
+              <R.MonthlyHistory d={d} c={c} />
+              <R.DaysOfMonth d={d} c={c} />
+              <R.DaysOfWeek d={d} c={c} />
+              <R.Hours d={d} c={c} />
+              <R.Countries d={d} c={c} go={go} />
+              <R.Hosts d={d} go={go} />
+              <R.Logins d={d} go={go} />
+              <R.Robots d={d} go={go} />
+              {R.has(d.sections.WORMS) && <R.Worms d={d} />}
+              {R.has(d.sections.EMAILSENDER) && <R.Emails d={d} id="emailsenders" section="EMAILSENDER" title={t('Email senders')} />}
+              {R.has(d.sections.EMAILRECEIVER) && <R.Emails d={d} id="emailreceivers" section="EMAILRECEIVER" title={t('Email receivers')} />}
+              <R.Sessions d={d} c={c} />
+              {R.has(d.sections.FILESIZE) && <R.RangeTable d={d} id="filesizes" section="FILESIZE" title={t('Request size')} />}
+              {R.has(d.sections.REQUESTTIME) && <R.RangeTable d={d} id="requesttimes" section="REQUESTTIME" title={t('Request time')} />}
+              <R.FileTypes d={d} c={c} />
+              <R.Downloads d={d} go={go} />
+              <R.PagesUrl d={d} go={go} />
+              <R.OperatingSystems d={d} c={c} go={go} />
+              <R.Browsers d={d} c={c} go={go} />
+              <R.ScreenSizes d={d} />
+              <R.Origin d={d} go={go} />
+              <R.Search d={d} go={go} />
+              <R.Compression d={d} />
+              <R.Misc d={d} />
+              <R.HttpStatus d={d} c={c} go={go} />
+              {R.has(d.sections.CLUSTER) && <R.Clusters d={d} />}
+            </>
+          )}
+        </main>
+      </div>
+    </div>
   );
 }
 

@@ -36,6 +36,9 @@ const SCHEMA = {
   REQUESTTIME: ['range', 'count'],
 };
 const SIDER_ERR = ['url', 'hits', 'referrer']; // SIDER_404, SIDER_400, SIDER_403
+// Regions and cities written by the GeoIP plugins of awstats.pl (e.g. PLUGIN_geoip2_city): key - pages - hits - bandwidth - last access.
+const GEO = ['id', 'pages', 'hits', 'bandwidth', 'lastVisit'];
+const isGeo = name => /^PLUGIN_geoip\w*_(city|region)/.test(name);
 
 const num = v => (v !== undefined && /^-?\d+(\.\d+)?$/.test(v) ? Number(v) : v);
 
@@ -52,7 +55,7 @@ function parse(text) {
       const b = /^BEGIN_(\S+)/.exec(line);
       if (!b) continue;
       name = b[1];
-      cols = SCHEMA[name] !== undefined ? SCHEMA[name] : name.startsWith('SIDER_') ? SIDER_ERR : null;
+      cols = SCHEMA[name] !== undefined ? SCHEMA[name] : name.startsWith('SIDER_') ? SIDER_ERR : isGeo(name) ? GEO : null;
       rows = [];
       continue;
     }

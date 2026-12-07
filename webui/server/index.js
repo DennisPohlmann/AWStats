@@ -23,22 +23,29 @@ function hostAllowed(header = '') {
 
 // ---- labels --------------------------------------------------------------------------------
 const browserKeys = Object.keys(L.browsers).sort((a, b) => b.length - a.length);
+// Families as AWStats grouped them: an id belongs to the first family key it starts with.
+const familyOf = (id, fam) => Object.keys(fam).find(k => id.toLowerCase().startsWith(k)) || null;
 function browserLabel(id) {
   const k = browserKeys.find(k => id.startsWith(k));
-  if (!k) return { label: id, group: id };
+  const family = familyOf(id, L.browserFamily);
+  if (!k) return { label: id, group: id, family };
   const ver = id.slice(k.length).replace(/^_/, '');
-  return { label: ver ? `${L.browsers[k]} ${ver}` : L.browsers[k], group: L.browsers[k] };
+  return { label: ver ? `${L.browsers[k]} ${ver}` : L.browsers[k], group: L.browsers[k], family, grabber: Object.hasOwn(L.grabbers, k) };
 }
-const ORIGIN = { From0: 'Direkt / Lesezeichen', From1: 'Unbekannt', From2: 'Suchmaschinen', From3: 'Externe Seiten', From4: 'Interne Seiten', From5: 'Newsgroups' };
+function osLabel(id) {
+  const family = familyOf(id, L.osFamily);
+  return { label: L.os[id] || id, family, familyLabel: family ? L.osFamily[family] : null };
+}
+// Labels are English; the interface translates ids it knows (origins, countries, misc keys).
 const LABEL = {
-  OS: id => ({ label: L.os[id] || id }),
+  OS: osLabel,
   BROWSER: browserLabel,
   ROBOT: id => ({ label: L.robots[id] || id }),
   WORMS: id => ({ label: L.worms[id] || id }),
   SEREFERRALS: id => ({ label: L.searchEngines[id] || id.replace(/_/g, '.') }),
-  DOMAIN: id => ({ label: id === 'ip' ? 'Unbekannt (nur IP)' : L.domains[id] || id }),
+  DOMAIN: id => ({ label: L.domains[id] || id }),
   ERRORS: id => ({ label: L.http[id] || '' }),
-  ORIGIN: id => ({ label: ORIGIN[id] || id }),
+  FILETYPES: id => ({ label: L.mime[String(id).toLowerCase()] || '' }),
 };
 
 // ---- aggregation over months -----------------------------------------------------------------
@@ -46,12 +53,15 @@ const MAX_KEYS = ['lastVisit'];
 const LATEST_KEYS = ['startLastVisit', 'lastPage', 'referrer'];
 
 function aggregate(months) {
-  const general = { TotalVisits: 0, months: months.length, FirstTime: null, LastTime: null, LastUpdate: null };
+  const general = { TotalVisits: 0, TotalUniqueSum: 0, MonthHostsKnown: 0, MonthHostsUnknown: 0, months: months.length, FirstTime: null, LastTime: null, LastUpdate: null };
   const sections = {};
   const index = {};
   for (const m of months) {
     const g = m.data.general;
     general.TotalVisits += g.TotalVisits || 0;
+    general.TotalUniqueSum += g.TotalUnique || 0; // AWStats' year view shows this sum as an upper bound
+    general.MonthHostsKnown += g.MonthHostsKnown || 0;
+    general.MonthHostsUnknown += g.MonthHostsUnknown || 0;
     general.FirstTime ??= g.FirstTime;
     if (g.LastTime) general.LastTime = g.LastTime;
     if (g.LastUpdate) general.LastUpdate = Array.isArray(g.LastUpdate) ? g.LastUpdate[0] : g.LastUpdate;
@@ -105,6 +115,20 @@ function rangeMonths(site, q, sites) {
   return all.filter(ym => ym >= from && ym <= to).map(ym => ({ ym, data: load(DATA_DIR, site, ym) }));
 }
 
+// Monthly history as AWStats shows it: every month of the years the range touches.
+function history(site, q, sites) {
+  const all = sites[site];
+  const to = q.get('to') || all[all.length - 1];
+  const from = q.get('from') || to;
+  const years = new Set();
+  for (let y = +from.slice(0, 4); y <= +to.slice(0, 4); y++) years.add(String(y));
+  return all.filter(ym => years.has(ym.slice(0, 4))).map(ym => {
+    const d = load(DATA_DIR, site, ym);
+    const sum = k => (d.sections.TIME || []).reduce((a, r) => a + (r[k] || 0), 0);
+    return { ym, unique: d.general.TotalUnique || 0, visits: d.general.TotalVisits || 0, pages: sum('pages'), hits: sum('hits'), bandwidth: sum('bandwidth') };
+  });
+}
+
 // ---- routes ---------------------------------------------------------------------------------
 function httpError(status, message) { return Object.assign(new Error(message), { status }); }
 
@@ -124,20 +148,23 @@ async function api(parts, q) {
       for (const r of rows) for (const [k, v] of Object.entries(r)) if (typeof v === 'number' && !MAX_KEYS.includes(k)) sum[k] = (sum[k] || 0) + v;
       out[name] = { total: rows.length, sum, rows: [...rows].sort((a, b) => SORT_COL(b) - SORT_COL(a)).slice(0, TOP) };
     }
-    return { general, sections: out };
+    return { general, sections: out, history: history(site, q, sites) };
   }
 
   if (action === 'list') {
     // Full, searchable, paged list of one section, e.g. /api/site/list/VISITOR?q=84.1&offset=0&limit=50
-    if (!/^[A-Z_0-9]+$/.test(arg || '')) throw httpError(400, 'bad section');
+    if (!/^[A-Za-z_0-9]+$/.test(arg || '')) throw httpError(400, 'bad section');
     const { sections } = aggregateCached(site, rangeMonths(site, q, sites));
     const needle = (q.get('q') || '').toLowerCase();
     const sort = q.get('sort');
     let rows = sections[arg] || [];
     if (needle) rows = rows.filter(r => Object.values(r).some(v => String(v).toLowerCase().includes(needle)));
+    if (q.get('only') === 'ip') rows = rows.filter(r => net.isIP(String(Object.values(r)[0])) !== 0); // unresolved IP addresses
     rows = [...rows].sort(sort ? (a, b) => (+b[sort] || 0) - (+a[sort] || 0) : (a, b) => SORT_COL(b) - SORT_COL(a));
     const offset = Math.max(0, +q.get('offset') || 0), limit = Math.min(1000, +q.get('limit') || 50);
-    return { total: rows.length, rows: rows.slice(offset, offset + limit) };
+    const sum = {}; // column sums over the whole section, for percentages
+    for (const r of sections[arg] || []) for (const [k, v] of Object.entries(r)) if (typeof v === 'number' && !MAX_KEYS.includes(k)) sum[k] = (sum[k] || 0) + v;
+    return { total: rows.length, sum, rows: rows.slice(offset, offset + limit) };
   }
 
   if (action === 'forecast') {
@@ -153,7 +180,7 @@ async function api(parts, q) {
       for (; d < end; d.setUTCDate(d.getUTCDate() + 1)) series.push({ date: fmt(d), value: byDate.get(fmt(d)) || 0 });
     }
     const f = forecast(series.map(s => s.value), h);
-    if (!f) return { history: series, forecast: null, note: 'Mindestens 14 Tage Historie nötig' };
+    if (!f) return { history: series, forecast: null, note: 'At least 14 days of history are needed' };
     const last = toDate(series[series.length - 1].date);
     const dates = f.mean.map((_, i) => { const d = new Date(last); d.setUTCDate(d.getUTCDate() + i + 1); return fmt(d); });
     return { history: series, forecast: { dates, ...f } };
@@ -170,7 +197,7 @@ async function api(parts, q) {
     const configured = process.env.AWSTATS_LOG_FILES ? process.env.AWSTATS_LOG_FILES.split(',') : null;
     const lf = configured ? null : logFileFromConf(CONF_DIR, site);
     const files = configured || (lf ? logFiles(lf) : []);
-    if (!files.length) log.note = 'Keine lesbaren Logdateien gefunden (LogFile in der AWStats-Config oder AWSTATS_LOG_FILES setzen)';
+    if (!files.length) log.note = 'No readable log files found (set LogFile in the AWStats config or AWSTATS_LOG_FILES)';
     else log = { ...(await searchIp(files, ip)), files: files.map(f => path.basename(f)), note: null };
     return { host: ip, months, log };
   }

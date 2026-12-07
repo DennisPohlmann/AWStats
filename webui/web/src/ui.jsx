@@ -1,35 +1,25 @@
 import { useEffect, useRef, useState } from 'react';
 import * as echarts from 'echarts/core';
-import { LineChart, BarChart, PieChart } from 'echarts/charts';
-import { GridComponent, TooltipComponent, LegendComponent, DataZoomComponent, TitleComponent } from 'echarts/components';
+import { LineChart, BarChart, PieChart, MapChart } from 'echarts/charts';
+import { GridComponent, TooltipComponent, LegendComponent, DataZoomComponent, TitleComponent, GeoComponent, VisualMapComponent } from 'echarts/components';
 import { CanvasRenderer } from 'echarts/renderers';
+import { t, n, pct } from './i18n.js';
 
-echarts.use([LineChart, BarChart, PieChart, TitleComponent, GridComponent, TooltipComponent, LegendComponent, DataZoomComponent, CanvasRenderer]);
+echarts.use([LineChart, BarChart, PieChart, MapChart, TitleComponent, GridComponent, TooltipComponent, LegendComponent, DataZoomComponent, GeoComponent, VisualMapComponent, CanvasRenderer]);
+export { echarts };
 
-// ---- formatting --------------------------------------------------------------------------------
-const nf = new Intl.NumberFormat('de-DE');
-export const n = v => (v == null || v === '' ? '' : nf.format(v));
-export const pct = (v, total) => (total ? `${(100 * v / total).toLocaleString('de-DE', { maximumFractionDigits: 1 })} %` : '');
-export function bytes(v) {
-  if (!v) return '0 B';
-  const u = ['B', 'KB', 'MB', 'GB', 'TB']; let i = 0;
-  while (v >= 1024 && i < u.length - 1) { v /= 1024; i++; }
-  return `${v.toLocaleString('de-DE', { maximumFractionDigits: i ? 1 : 0 })} ${u[i]}`;
-}
-// AWStats dates are numbers like 20261031222426 or strings like 20261031
-export function date(v, withTime = true) {
-  const s = String(v || '');
-  if (s.length < 8) return s;
-  const d = `${s.slice(6, 8)}.${s.slice(4, 6)}.${s.slice(0, 4)}`;
-  return withTime && s.length >= 12 ? `${d} ${s.slice(8, 10)}:${s.slice(10, 12)}` : d;
-}
-export const ym = s => `${['Jan', 'Feb', 'Mär', 'Apr', 'Mai', 'Jun', 'Jul', 'Aug', 'Sep', 'Okt', 'Nov', 'Dez'][+s.slice(4, 6) - 1]} ${s.slice(0, 4)}`;
+// The five AWStats metrics keep their classic colours (orange, yellow, blue, cyan, teal), refreshed.
+export const METRIC_KEYS = ['unique', 'visits', 'pages', 'hits', 'bandwidth'];
 
 // ---- theme-aware ECharts wrapper ------------------------------------------------------------------
 export function css() {
   const s = getComputedStyle(document.documentElement);
   const v = k => s.getPropertyValue(k).trim();
-  return { ink: v('--ink'), ink2: v('--ink-2'), muted: v('--muted'), grid: v('--grid'), axis: v('--axis'), surface: v('--surface'), other: v('--other'), series: ['--s1', '--s2', '--s3', '--s4', '--s5'].map(v) };
+  return {
+    ink: v('--ink'), ink2: v('--ink-2'), muted: v('--muted'), grid: v('--grid'), axis: v('--axis'), surface: v('--surface'), other: v('--other'),
+    series: ['--s1', '--s2', '--s3', '--s4', '--s5'].map(v), m: Object.fromEntries(METRIC_KEYS.map(k => [k, v(`--m-${k}`)])),
+    mapLow: v('--map-low'), mapHigh: v('--map-high'), mapNone: v('--map-none'), weekend: v('--weekend'),
+  };
 }
 const esc = echarts.format.encodeHTML; // labels come from logs (URLs, referrers): never raw HTML
 
@@ -41,7 +31,7 @@ export function EChart({ option, className = 'chart', onClick, label }) {
     ro.observe(el.current);
     return () => { ro.disconnect(); chart.current.dispose(); };
   }, []);
-  useEffect(() => { chart.current.setOption(option, true); }, [option]);
+  useEffect(() => { if (option) chart.current.setOption(option, true); }, [option]);
   useEffect(() => {
     if (!onClick) return;
     chart.current.on('click', onClick);
@@ -51,37 +41,61 @@ export function EChart({ option, className = 'chart', onClick, label }) {
 }
 
 const tooltipBase = c => ({
-  backgroundColor: c.surface, borderColor: c.axis, textStyle: { color: c.ink, fontFamily: 'system-ui' }, confine: true,
+  backgroundColor: c.surface, borderColor: c.axis, textStyle: { color: c.ink, fontFamily: 'inherit' }, confine: true,
 });
 const axisBase = c => ({
   axisLine: { lineStyle: { color: c.axis } }, axisTick: { show: false },
   axisLabel: { color: c.muted }, splitLine: { lineStyle: { color: c.grid } },
 });
+const dot = color => `<span style="display:inline-block;width:9px;height:9px;border-radius:3px;background:${color};margin-right:6px"></span>`;
 
-// Line chart over time. series: [{ name, data: [[x, y], ...], color?, band?: [[x, lo, hi]] }]
+// Line chart over time. series: [{ name, data, color?, dashed?, area?, band?: [[lo, hi]] }]
 export function timeOption(c, { x, series, fmt = n, zoom = false }) {
   const s = [];
   series.forEach((ser, i) => {
     const color = ser.color || c.series[i];
     if (ser.band) {
       // confidence band as stacked area: invisible lower edge + visible (hi - lo)
-      s.push({ name: `${ser.name} (unten)`, type: 'line', data: ser.band.map(b => b[0]), stack: 'band' + i, symbol: 'none', lineStyle: { opacity: 0 }, tooltip: { show: false }, silent: true });
-      s.push({ name: `${ser.name} Band`, type: 'line', data: ser.band.map(b => b[1] - b[0]), stack: 'band' + i, symbol: 'none', lineStyle: { opacity: 0 }, areaStyle: { color, opacity: 0.15 }, tooltip: { show: false }, silent: true });
+      s.push({ name: '_lo', type: 'line', data: ser.band.map(b => b[0]), stack: 'band' + i, symbol: 'none', lineStyle: { opacity: 0 }, tooltip: { show: false }, silent: true });
+      s.push({ name: '_band', type: 'line', data: ser.band.map(b => (b[1] == null ? null : b[1] - b[0])), stack: 'band' + i, symbol: 'none', lineStyle: { opacity: 0 }, areaStyle: { color, opacity: 0.15 }, tooltip: { show: false }, silent: true });
     }
-    s.push({ name: ser.name, type: 'line', data: ser.data, symbol: 'circle', symbolSize: 8, showSymbol: false, connectNulls: false, lineStyle: { width: 2, color, type: ser.dashed ? 'dashed' : 'solid' }, itemStyle: { color }, areaStyle: ser.area ? { color, opacity: 0.08 } : undefined, emphasis: { focus: 'none' } });
+    s.push({ name: ser.name, type: 'line', data: ser.data, symbol: 'circle', symbolSize: 8, showSymbol: false, connectNulls: false, lineStyle: { width: 2, color, type: ser.dashed ? 'dashed' : 'solid' }, itemStyle: { color }, areaStyle: ser.area ? { color, opacity: 0.08 } : undefined });
   });
   return {
     grid: { left: 8, right: 32, top: 30, bottom: zoom ? 56 : 8, containLabel: true },
     tooltip: {
       ...tooltipBase(c), trigger: 'axis', axisPointer: { type: 'line', lineStyle: { color: c.axis } },
-      formatter: ps => `<div style="color:${c.muted}">${esc(ps[0].axisValueLabel)}</div>` + ps.filter(p => p.value != null && !p.seriesName.endsWith('Band') && !p.seriesName.endsWith('(unten)'))
-        .map(p => `<div><span style="display:inline-block;width:12px;height:2px;background:${p.color};vertical-align:middle;margin-right:6px"></span><b>${esc(fmt(p.value))}</b> <span style="color:${c.ink2}">${esc(p.seriesName)}</span></div>`).join(''),
+      formatter: ps => `<div style="color:${c.muted}">${esc(ps[0].axisValueLabel)}</div>` + ps.filter(p => p.value != null && !p.seriesName.startsWith('_'))
+        .map(p => `<div>${dot(p.color)}<b>${esc(fmt(p.value))}</b> <span style="color:${c.ink2}">${esc(p.seriesName)}</span></div>`).join(''),
     },
-    legend: { show: series.length > 1, top: 0, left: 0, textStyle: { color: c.ink2 }, icon: 'path://M0,0 L12,0 L12,2 L0,2 Z', data: series.map(s => s.name) },
+    legend: { show: series.length > 1, top: 0, left: 0, textStyle: { color: c.ink2 }, data: series.map(s => s.name) },
     xAxis: { type: 'category', data: x, boundaryGap: false, ...axisBase(c), splitLine: { show: false } },
     yAxis: { type: 'value', ...axisBase(c), axisLabel: { color: c.muted, formatter: v => fmt(v) } },
     dataZoom: zoom ? [{ type: 'inside' }, { type: 'slider', height: 22, bottom: 8, borderColor: c.grid, textStyle: { color: c.muted } }] : [],
     series: s,
+  };
+}
+
+// Grouped bars of several metrics on very different scales (visits vs. bytes), the way AWStats draws
+// them: every metric is scaled to its own maximum, the tooltip shows the real values.
+// metrics: [{ key, name, fmt }], rows: [{ ...values }], x: labels, mark: index -> true for shaded (weekend) columns
+export function metricBarsOption(c, { x, rows, metrics, zoom = false, mark }) {
+  const max = Object.fromEntries(metrics.map(m => [m.key, Math.max(1, ...rows.map(r => r[m.key] || 0))]));
+  return {
+    grid: { left: 4, right: 4, top: 34, bottom: zoom ? 50 : 4, containLabel: true },
+    legend: { top: 0, left: 0, textStyle: { color: c.ink2 }, icon: 'roundRect', itemWidth: 10, itemHeight: 10 },
+    tooltip: {
+      ...tooltipBase(c), trigger: 'axis', axisPointer: { type: 'shadow', shadowStyle: { color: c.grid, opacity: 0.5 } },
+      formatter: ps => `<div style="color:${c.muted}">${esc(ps[0].axisValueLabel)}</div>` +
+        ps.map(p => { const m = metrics[p.seriesIndex]; return `<div>${dot(p.color)}<b>${esc(m.fmt(rows[p.dataIndex][m.key] || 0))}</b> <span style="color:${c.ink2}">${esc(m.name)}</span></div>`; }).join(''),
+    },
+    xAxis: { type: 'category', data: x, ...axisBase(c), axisLabel: { color: c.muted, hideOverlap: true, ...(mark ? { color: (v, i) => (mark(i) ? c.ink : c.muted), fontWeight: 400 } : {}) } },
+    yAxis: { type: 'value', max: 100, show: false },
+    dataZoom: zoom ? [{ type: 'inside' }, { type: 'slider', height: 20, bottom: 6, borderColor: c.grid, textStyle: { color: c.muted } }] : [],
+    series: metrics.map(m => ({
+      type: 'bar', name: m.name, barGap: '10%', barMaxWidth: 14, itemStyle: { color: c.m[m.key], borderRadius: [3, 3, 0, 0] },
+      data: rows.map(r => Math.round(1000 * (r[m.key] || 0) / max[m.key]) / 10),
+    })),
   };
 }
 
@@ -93,34 +107,47 @@ export function barOption(c, { x, y, name, fmt = n, horizontal = false, color })
     grid: { left: 8, right: 16, top: 12, bottom: 8, containLabel: true },
     tooltip: { ...tooltipBase(c), trigger: 'item', formatter: p => `<b>${esc(fmt(p.value))}</b> <span style="color:${c.ink2}">${esc(name)}</span><div style="color:${c.muted}">${esc(p.name)}</div>` },
     xAxis: horizontal ? val : cat, yAxis: horizontal ? { ...cat, inverse: true } : val,
-    series: [{ type: 'bar', name, data: y, barMaxWidth: 28, itemStyle: { color: color || c.series[0], borderRadius: horizontal ? [0, 4, 4, 0] : [4, 4, 0, 0] }, emphasis: { itemStyle: { opacity: 0.85 } } }],
+    series: [{ type: 'bar', name, data: y, barMaxWidth: 28, itemStyle: { color: color || c.series[0], borderRadius: horizontal ? [0, 4, 4, 0] : [4, 4, 0, 0] } }],
   };
 }
 
-// Donut: top 5 + "Andere" (part-to-whole stays readable with <= 6 segments).
-// total: sum over the whole section when `rows` is only its top part; the remainder lands in "Andere".
+// Donut: top 5 + "Others" (part-to-whole stays readable with <= 6 segments).
+// total: sum over the whole section when `rows` is only its top part; the remainder lands in "Others".
 export function donutOption(c, rows, { label = r => r.label || r.id, value = r => r.hits, fmt = n, total: all } = {}) {
   const sorted = rows.filter(r => value(r) > 0).sort((a, b) => value(b) - value(a));
   const top = sorted.slice(0, 5).map((r, i) => ({ name: label(r), value: value(r), itemStyle: { color: c.series[i] } }));
   const rest = all != null ? all - top.reduce((s, d) => s + d.value, 0) : sorted.slice(5).reduce((s, r) => s + value(r), 0);
-  if (rest) top.push({ name: 'Andere', value: rest, itemStyle: { color: c.other } });
+  if (rest > 0) top.push({ name: t('Others'), value: rest, itemStyle: { color: c.other } });
   const total = top.reduce((s, d) => s + d.value, 0);
-  const narrow = matchMedia('(max-width: 600px)').matches; // phone: legend below the ring instead of beside it
   return {
-    tooltip: { ...tooltipBase(c), trigger: 'item', formatter: p => `<b>${esc(fmt(p.value))}</b> (${p.percent.toLocaleString('de-DE')} %)<div style="color:${c.ink2}">${esc(p.name)}</div>` },
-    legend: { orient: narrow ? 'horizontal' : 'vertical', ...(narrow ? { left: 0, bottom: 0 } : { right: 0, top: 'middle' }), textStyle: { color: c.ink2, width: narrow ? 130 : 128, overflow: 'truncate' }, icon: 'roundRect', itemWidth: 10, itemHeight: 10,
+    tooltip: { ...tooltipBase(c), trigger: 'item', formatter: p => `<b>${esc(fmt(p.value))}</b> (${esc(pct(p.value, total))})<div style="color:${c.ink2}">${esc(p.name)}</div>` },
+    legend: { orient: 'vertical', right: 0, top: 'middle', textStyle: { color: c.ink2, width: 150, overflow: 'truncate' }, icon: 'roundRect', itemWidth: 10, itemHeight: 10,
       formatter: name => `${pct(top.find(d => d.name === name)?.value || 0, total)}  ${name}` }, // share first: a long name is truncated, the number never
-    title: { text: fmt(total), subtext: 'gesamt', left: narrow ? '49%' : '27%', top: narrow ? '30%' : '42%', textAlign: 'center', textStyle: { color: c.ink, fontSize: 18, fontWeight: 600 }, subtextStyle: { color: c.muted } },
-    series: [{ type: 'pie', radius: narrow ? ['38%', '58%'] : ['48%', '72%'], center: narrow ? ['50%', '37%'] : ['28%', '50%'], data: top, label: { show: false }, itemStyle: { borderColor: c.surface, borderWidth: 2, borderRadius: 4 }, emphasis: { scaleSize: 4 } }],
+    series: [{ type: 'pie', radius: ['50%', '76%'], center: ['24%', '50%'], data: top, label: { show: false }, itemStyle: { borderColor: c.surface, borderWidth: 2, borderRadius: 4 }, emphasis: { scaleSize: 4 } }],
   };
 }
 
-// ---- table ------------------------------------------------------------------------------------
-// cols: [{ key, label, num?, fmt?, wrap? }]
-export function Table({ rows, cols, onRow, initialSort, keyFn = (r, i) => i, max }) {
+// World map: countries shaded from light (few) to dark (many).
+export function mapOption(c, { data, name, fmt = n }) {
+  const max = Math.max(1, ...data.map(d => d.value));
+  return {
+    tooltip: { ...tooltipBase(c), trigger: 'item', formatter: p => (p.data ? `<b>${esc(fmt(p.data.value))}</b> <span style="color:${c.ink2}">${esc(name)}</span><div style="color:${c.muted}">${esc(p.data.label)}</div>` : '') },
+    visualMap: { min: 0, max, left: 8, bottom: 8, calculable: false, itemWidth: 10, itemHeight: 90, text: [fmt(max), '0'], textStyle: { color: c.muted }, inRange: { color: [c.mapLow, c.mapHigh] } },
+    series: [{
+      type: 'map', map: 'world', roam: true, zoom: 1.15, top: 8, bottom: 8, scaleLimit: { min: 1, max: 8 }, selectedMode: false,
+      itemStyle: { areaColor: c.mapNone, borderColor: c.surface, borderWidth: 0.6 },
+      emphasis: { label: { show: false }, itemStyle: { areaColor: c.m.pages, borderColor: c.surface } },
+      data,
+    }],
+  };
+}
+
+// ---- tables -----------------------------------------------------------------------------------
+// cols: [{ key, label, num?, fmt?, render?, wrap?, cls? }]; foot: rows appended below (totals, "Others")
+export function Table({ rows, cols, onRow, initialSort, keyFn = (r, i) => i, max, foot, sortable = true, empty }) {
   const [sort, setSort] = useState(initialSort || null);
   let list = rows || [];
-  if (sort) {
+  if (sort && sortable) {
     const { key, dir } = sort;
     list = [...list].sort((a, b) => {
       const x = a[key], y = b[key];
@@ -128,31 +155,59 @@ export function Table({ rows, cols, onRow, initialSort, keyFn = (r, i) => i, max
     });
   }
   if (max) list = list.slice(0, max);
-  if (!list.length) return <p className="muted">Keine Daten in diesem Zeitraum.</p>;
+  if (!list.length) return <p className="empty">{empty || t('No data for this period.')}</p>;
+  const cell = (c, r) => (c.render ? c.render(r) : c.fmt ? c.fmt(r[c.key], r) : r[c.key]);
   return (
     <div className="tablewrap">
       <table>
         <thead><tr>{cols.map(c => (
-          <th key={c.key} className={c.num ? 'num' : ''} aria-sort={sort?.key === c.key ? (sort.dir > 0 ? 'ascending' : 'descending') : 'none'}
-            onClick={() => setSort(s => ({ key: c.key, dir: s?.key === c.key ? -s.dir : c.num ? -1 : 1 }))}>
-            {c.label}{sort?.key === c.key ? (sort.dir > 0 ? ' ▲' : ' ▼') : ''}
+          <th key={c.key} className={`${c.num ? 'num' : ''} ${c.cls || ''}`} aria-sort={sortable ? (sort?.key === c.key ? (sort.dir > 0 ? 'ascending' : 'descending') : 'none') : undefined}
+            onClick={sortable && !c.nosort ? () => setSort(s => ({ key: c.key, dir: s?.key === c.key ? -s.dir : c.num ? -1 : 1 })) : undefined}>
+            {c.label}{sortable && sort?.key === c.key ? (sort.dir > 0 ? ' ▲' : ' ▼') : ''}
           </th>))}</tr></thead>
         <tbody>{list.map((r, i) => (
           <tr key={keyFn(r, i)} className={onRow ? 'click' : ''} onClick={onRow ? () => onRow(r) : undefined}
             tabIndex={onRow ? 0 : undefined} onKeyDown={onRow ? e => e.key === 'Enter' && onRow(r) : undefined}>
-            {cols.map(c => <td key={c.key} className={(c.num ? 'num ' : '') + (c.wrap ? 'wrap' : '')}>{c.render ? c.render(r) : c.fmt ? c.fmt(r[c.key], r) : r[c.key]}</td>)}
+            {cols.map(c => <td key={c.key} className={`${c.num ? 'num' : ''} ${c.wrap ? 'wrap' : ''} ${c.cls || ''}`}>{cell(c, r)}</td>)}
           </tr>))}</tbody>
+        {foot?.length > 0 && <tfoot>{foot.map((r, i) => (
+          <tr key={i} className={r._cls}>{cols.map((c, j) => <td key={c.key} className={`${c.num ? 'num' : ''} ${c.cls || ''}`}>{j === 0 && r._label !== undefined ? r._label : r[c.key] === undefined ? '' : cell(c, r)}</td>)}</tr>
+        ))}</tfoot>}
       </table>
     </div>
   );
 }
 
-export function Card({ title, sub, children, wide }) {
-  return <section className="card" style={wide ? { gridColumn: '1 / -1' } : undefined}><h2>{title}</h2>{sub && <p className="sub">{sub}</p>}{children}</section>;
+// Thin horizontal bars per metric in one cell, like the bar column of the classic tables.
+export function Bars({ r, keys, max }) {
+  return (
+    <div className="bars" aria-hidden="true">
+      {keys.map(k => <span key={k} className={`bar m-${k}`} style={{ width: `${Math.max(r[k] ? 1.5 : 0, 100 * (r[k] || 0) / (max[k] || 1))}%` }} />)}
+    </div>
+  );
+}
+export const maxOf = (rows, keys) => Object.fromEntries(keys.map(k => [k, Math.max(0, ...rows.map(r => r[k] || 0))]));
+
+// One report of the main page. id is the anchor the menu scrolls to; links: [{ label, onClick }]
+export function Section({ id, title, links, sub, children, aside }) {
+  return (
+    <section className="report" id={id} aria-labelledby={`${id}-h`}>
+      <header>
+        <h2 id={`${id}-h`}>{title}</h2>
+        {links?.length > 0 && <nav className="links">{links.map(l => <button key={l.label} className="link" onClick={l.onClick}>{l.label} →</button>)}</nav>}
+        {aside}
+      </header>
+      {sub && <p className="sub">{sub}</p>}
+      {children}
+    </section>
+  );
 }
 
+// Metric column header with its colour key.
+export const MH = ({ k, children }) => <span className="mh"><span className={`key m-${k}`} />{children}</span>;
+
 export function useApi(url) {
-  const [state, setState] = useState({ data: null, error: null, loading: true });
+  const [state, setState] = useState({ data: null, error: null, loading: !!url });
   useEffect(() => {
     if (!url) return;
     let live = true;
