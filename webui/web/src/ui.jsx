@@ -21,6 +21,8 @@ export function css() {
     mapLow: v('--map-low'), mapHigh: v('--map-high'), mapNone: v('--map-none'), weekend: v('--weekend'),
   };
 }
+// On touch screens one-finger drags must scroll the page, so charts do not pan or zoom on drag there.
+const touch = typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches;
 const esc = echarts.format.encodeHTML; // labels come from logs (URLs, referrers): never raw HTML
 
 export function EChart({ option, className = 'chart', onClick, label }) {
@@ -71,7 +73,7 @@ export function timeOption(c, { x, series, fmt = n, zoom = false }) {
     legend: { show: series.length > 1, top: 0, left: 0, textStyle: { color: c.ink2 }, data: series.map(s => s.name) },
     xAxis: { type: 'category', data: x, boundaryGap: false, ...axisBase(c), splitLine: { show: false } },
     yAxis: { type: 'value', ...axisBase(c), axisLabel: { color: c.muted, formatter: v => fmt(v) } },
-    dataZoom: zoom ? [{ type: 'inside' }, { type: 'slider', height: 22, bottom: 8, borderColor: c.grid, textStyle: { color: c.muted } }] : [],
+    dataZoom: zoom ? [...(touch ? [] : [{ type: 'inside' }]), { type: 'slider', height: 22, bottom: 8, borderColor: c.grid, textStyle: { color: c.muted } }] : [],
     series: s,
   };
 }
@@ -91,7 +93,7 @@ export function metricBarsOption(c, { x, rows, metrics, zoom = false, mark }) {
     },
     xAxis: { type: 'category', data: x, ...axisBase(c), axisLabel: { color: c.muted, hideOverlap: true, ...(mark ? { color: (v, i) => (mark(i) ? c.ink : c.muted), fontWeight: 400 } : {}) } },
     yAxis: { type: 'value', max: 100, show: false },
-    dataZoom: zoom ? [{ type: 'inside' }, { type: 'slider', height: 20, bottom: 6, borderColor: c.grid, textStyle: { color: c.muted } }] : [],
+    dataZoom: zoom ? [...(touch ? [] : [{ type: 'inside' }]), { type: 'slider', height: 20, bottom: 6, borderColor: c.grid, textStyle: { color: c.muted } }] : [],
     series: metrics.map(m => ({
       type: 'bar', name: m.name, barGap: '10%', barMaxWidth: 14, itemStyle: { color: c.m[m.key], borderRadius: [3, 3, 0, 0] },
       data: rows.map(r => Math.round(1000 * (r[m.key] || 0) / max[m.key]) / 10),
@@ -119,27 +121,33 @@ export function donutOption(c, rows, { label = r => r.label || r.id, value = r =
   const rest = all != null ? all - top.reduce((s, d) => s + d.value, 0) : sorted.slice(5).reduce((s, r) => s + value(r), 0);
   if (rest > 0) top.push({ name: t('Others'), value: rest, itemStyle: { color: c.other } });
   const total = top.reduce((s, d) => s + d.value, 0);
-  return {
+  return { baseOption: {
     tooltip: { ...tooltipBase(c), trigger: 'item', formatter: p => `<b>${esc(fmt(p.value))}</b> (${esc(pct(p.value, total))})<div style="color:${c.ink2}">${esc(p.name)}</div>` },
     legend: { orient: 'vertical', right: 0, top: 'middle', textStyle: { color: c.ink2, width: 150, overflow: 'truncate' }, icon: 'roundRect', itemWidth: 10, itemHeight: 10,
       formatter: name => `${pct(top.find(d => d.name === name)?.value || 0, total)}  ${name}` }, // share first: a long name is truncated, the number never
     series: [{ type: 'pie', radius: ['50%', '76%'], center: ['24%', '50%'], data: top, label: { show: false }, itemStyle: { borderColor: c.surface, borderWidth: 2, borderRadius: 4 }, emphasis: { scaleSize: 4 } }],
-  };
+  },
+  // narrow (phone): donut on top, legend below it
+  media: [{ query: { maxWidth: 520 }, option: {
+    legend: { orient: 'horizontal', left: 'center', right: 'auto', top: 'auto', bottom: 0, textStyle: { width: 130 } },
+    series: [{ center: ['50%', '38%'], radius: ['42%', '66%'] }],
+  } }] };
 }
 
 // World map: countries shaded from light (few) to dark (many).
 export function mapOption(c, { data, name, fmt = n }) {
   const max = Math.max(1, ...data.map(d => d.value));
-  return {
+  return { baseOption: {
     tooltip: { ...tooltipBase(c), trigger: 'item', formatter: p => (p.data ? `<b>${esc(fmt(p.data.value))}</b> <span style="color:${c.ink2}">${esc(name)}</span><div style="color:${c.muted}">${esc(p.data.label)}</div>` : '') },
     visualMap: { min: 0, max, left: 8, bottom: 8, calculable: false, itemWidth: 10, itemHeight: 90, text: [fmt(max), '0'], textStyle: { color: c.muted }, inRange: { color: [c.mapLow, c.mapHigh] } },
     series: [{
-      type: 'map', map: 'world', roam: true, zoom: 1.15, top: 8, bottom: 8, scaleLimit: { min: 1, max: 8 }, selectedMode: false,
+      type: 'map', map: 'world', roam: !touch, zoom: 1.15, top: 8, bottom: 8, scaleLimit: { min: 1, max: 8 }, selectedMode: false,
       itemStyle: { areaColor: c.mapNone, borderColor: c.surface, borderWidth: 0.6 },
       emphasis: { label: { show: false }, itemStyle: { areaColor: c.m.pages, borderColor: c.surface } },
       data,
     }],
-  };
+  },
+  media: [{ query: { maxWidth: 520 }, option: { visualMap: { itemHeight: 60, itemWidth: 8 }, series: [{ zoom: 1 }] } }] };
 }
 
 // ---- tables -----------------------------------------------------------------------------------

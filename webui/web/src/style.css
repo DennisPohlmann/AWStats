@@ -184,26 +184,53 @@ tfoot tr.avg td:first-child, tfoot tr.others td:first-child { color: var(--muted
 details summary { cursor: pointer; color: var(--accent); margin-top: 10px; font-size: 13px; }
 
 /* ---- phone and tablet: the menu becomes a drawer ---- */
+.side-theme { display: none; }
 @media (max-width: 960px) {
   html { scroll-padding-top: 130px; }
   .app { grid-template-columns: 1fr; background: var(--page); }
-  .side { position: fixed; inset: 0 auto 0 0; width: 284px; z-index: 40; transform: translateX(-100%); transition: transform .2s; box-shadow: 0 0 40px rgba(0,0,0,.2); }
-  .app.open .side { transform: none; }
+  .side { position: fixed; inset: 0 auto 0 0; width: min(300px, 86vw); height: 100dvh; z-index: 40; transform: translateX(-100%); visibility: hidden;
+    transition: transform .2s, visibility .2s; box-shadow: 0 0 40px rgba(0,0,0,.2); overscroll-behavior: contain;
+    padding-bottom: calc(28px + env(safe-area-inset-bottom)); }
+  .app.open .side { transform: none; visibility: visible; }
   .app.open .scrim { display: block; position: fixed; inset: 0; z-index: 30; border: 0; background: rgba(0,0,0,.35); }
   .menu-btn { display: inline-block; }
+  .theme { display: none; }
+  .side-theme { display: grid; }
   .topbar { padding: 10px 14px; gap: 8px; }
   main { padding: 14px 12px 40px; gap: 14px; }
   .report { padding: 14px; }
   input[type=search] { min-width: 0; width: 100%; }
+  /* wide tables scroll sideways under a fixed first column */
+  .tablewrap { overscroll-behavior-x: contain; }
+  .tablewrap tr > :first-child { position: sticky; left: 0; z-index: 1; background: var(--surface); box-shadow: 1px 0 0 var(--grid), inset 0 -1px 0 var(--grid); }
+  .tablewrap thead th:first-child { z-index: 2; }
+  tbody tr:hover td:first-child { background: var(--surface-2); }
+  .tablewrap td:first-child { white-space: normal; min-width: 120px; max-width: 62vw; }
+  .url { word-break: normal; overflow-wrap: anywhere; }
 }
 @media (max-width: 600px) {
-  .theme { display: none; }
   .period { flex: 1 1 100%; order: 5; flex-wrap: wrap; }
   .period select { flex: 1 1 0; min-width: 0; }
   .period select:first-child { flex: 0 0 auto; }
+  .topbar .title { min-width: 0; }
+  .topbar h1 { font-size: 17px; overflow-wrap: anywhere; }
+  .report > header .links { margin-left: 0; }
+  .tile { padding: 12px 12px 10px; }
   .tile .value { font-size: 22px; }
   .tiles { grid-template-columns: 1fr 1fr; gap: 8px; }
   .chart { height: 250px; }
-  .chart.map { height: 260px; }
+  .chart.donut { height: 330px; }
+  .chart.map { height: 240px; }
+  .mapwrap .seg { position: static; margin: 10px 10px 0; }
   .barcell { display: none; }
+  .pager { justify-content: space-between; }
+}
+/* touch: bigger targets, and form fields at 16px so iOS Safari does not zoom in on focus */
+@media (pointer: coarse) {
+  select, input[type=search], .btn { min-height: 44px; font-size: 16px; }
+  .menu a { padding-top: 10px; padding-bottom: 10px; }
+  .menu .subs a { padding-top: 8px; padding-bottom: 8px; }
+  .seg button { min-height: 36px; padding: 6px 12px; }
+  .link { padding: 6px 0; }
+  .menu-btn { min-width: 44px; }
 }

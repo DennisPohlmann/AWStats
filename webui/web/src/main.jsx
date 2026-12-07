@@ -217,6 +217,19 @@ function App() {
   useEffect(() => { if (d && !view && location.hash.length > 1) document.getElementById(location.hash.slice(1))?.scrollIntoView(); }, [!!d]);
   useEffect(() => { document.title = activeSite ? `${t('Statistics for')} ${activeSite} · AWStats` : 'AWStats'; });
 
+  // Escape closes the menu drawer on phones and tablets
+  useEffect(() => {
+    if (!open) return;
+    const on = e => e.key === 'Escape' && setOpen(false);
+    addEventListener('keydown', on);
+    return () => removeEventListener('keydown', on);
+  }, [open]);
+  const themeSelect = (
+    <select aria-label={t('Theme')} value={theme} onChange={e => setTheme(e.target.value)}>
+      <option value="auto">{t('Automatic')}</option><option value="light">{t('Light')}</option><option value="dark">{t('Dark')}</option>
+    </select>
+  );
+
   if (sites.error) return <main className="solo"><p className="error">{t('API not reachable: {error}', { error: sites.error.message })}</p></main>;
   if (sites.data && !siteNames.length) return <main className="solo"><p className="note">{t('No AWStats data files found. Check AWSTATS_DATA_DIR.')}</p></main>;
 
@@ -241,6 +254,7 @@ function App() {
           </select>
         </label>
         <Menu groups={groups} view={view} active={active} goto={goto} go={go} />
+        <label className="field side-theme"><span>{t('Theme')}</span>{themeSelect}</label>
       </aside>
       <button className="scrim" aria-label={t('Close menu')} onClick={() => setOpen(false)} />
       <div className="content">
@@ -254,9 +268,7 @@ function App() {
           <div className="seg small" role="group" aria-label={t('Language')}>
             {LANGS.map(l => <button key={l.code} aria-pressed={currentLang() === l.code} title={l.name} onClick={() => { setLang(l.code); setLangTick(x => x + 1); }}>{l.code.toUpperCase()}</button>)}
           </div>
-          <select className="theme" aria-label={t('Theme')} value={theme} onChange={e => setTheme(e.target.value)}>
-            <option value="auto">{t('Automatic')}</option><option value="light">{t('Light')}</option><option value="dark">{t('Dark')}</option>
-          </select>
+          <span className="theme">{themeSelect}</span>
         </header>
         <main className={summary.loading ? 'loading' : ''}>
           {summary.error && <p className="error">{summary.error.message}</p>}
