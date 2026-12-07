@@ -14,6 +14,25 @@ GPL-3.0-or-later. The updater in `cmd/awstats` is a port of the update part
 of `awstats.pl`. The web interface reads labels from those tables
 (`webui/server/labels.json`, made by `webui/tools/export-labels.js`).
 
+## Go modules of the updater
+
+The `awstats` binary includes these Go modules (versions as pinned in
+`go.sum`; license texts in the Go module cache after `go mod download`):
+
+| Module | License | Project |
+|--------|---------|---------|
+| github.com/oschwald/maxminddb-golang/v2 (reads MMDB files) | ISC | https://github.com/oschwald/maxminddb-golang |
+| golang.org/x/sys | BSD-3-Clause | https://go.googlesource.com/sys |
+
+## IP geolocation data
+
+Neither the repository nor the images contain a geolocation database. When
+the updater is given one (see "IP geolocation" in README.md), the intended
+database is DB-IP's IP to City Lite, licensed under
+[CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) by
+[DB-IP](https://db-ip.com); the web interface shows the attribution
+"IP Geolocation by DB-IP" with the countries and cities.
+
 ## Browser bundle of the web interface
 
 The interface in `webui/web/dist` (in the container image under

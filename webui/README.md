@@ -17,7 +17,7 @@ order and under the same menu on the left, with a fresh design:
 
 - **Summary:** reported period, first and last visit, unique visitors, visits, pages, hits and bandwidth with the per-visit ratios, and the "not viewed" traffic (robots, worms, special status codes).
 - **When:** monthly history (always the whole year), days of month, days of week and hours, each as chart and table.
-- **Who:** countries with flags and a world map shaded by visitors (full list; regions and cities when the data files have them from the GeoIP plugins of `awstats.pl`), hosts (full list, last visit, unresolved IP addresses), authenticated users, robots/spiders, and worms and mail senders/receivers when the data has them.
+- **Who:** countries with flags and a world map shaded by visitors (full list; cities when the updater has an IP geolocation database, see [IP geolocation](../README.md#ip-geolocation), and regions and cities from the GeoIP plugins of `awstats.pl`), hosts (full list, last visit, unresolved IP addresses), authenticated users, robots/spiders, and worms and mail senders/receivers when the data has them.
 - **Navigation:** visits duration, request size and request time (when recorded), file types, downloads, pages-URL (full list, entry, exit), operating systems and browsers grouped into families with icons (versions, unknown user agents), screen sizes.
 - **Referrers:** origin with the top referring search engines and sites, search keyphrases and keywords (each with its full list).
 - **Others:** web compression, miscellaneous, HTTP status codes and the pages behind 404 (and 400/403 when they occur), clusters.

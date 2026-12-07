@@ -14,7 +14,8 @@ and forecasts, for several sites and on the phone.
 - Visits, unique visitors, visit duration and last visits
 - Authenticated users
 - Days of week and hours (pages, hits, bytes)
-- Domains/countries of hosts, hosts list
+- Domains/countries of hosts, hosts list; countries and cities of IP addresses
+  with the free DB-IP database (see [IP geolocation](#ip-geolocation))
 - Most viewed, entry and exit pages, file types, downloads
 - Browsers, operating systems, screen sizes
 - Robots and worms
@@ -27,7 +28,7 @@ and forecasts, for several sites and on the phone.
 - Reverse DNS lookup (`DNSLookup=1`)
 
 Not supported (any more): `LogFormat` 2, 3 and 5, mail and ftp logs
-(`LogType` M and F), plugins, `ExtraSection`s, and the HTML/CGI reports of
+(`LogType` M and F), plugins (`LoadPlugin`; the GeoIP lookup is built in), `ExtraSection`s, and the HTML/CGI reports of
 `awstats.pl` (the web interface replaces them).
 
 ### Web interface
@@ -44,7 +45,7 @@ Details: [webui/README.md](webui/README.md).
 ## Requirements
 
 - **Updater:** the `awstats` binary from the release (Linux amd64/arm64), or
-  Go 1.24 or newer to build it, or the container image `awstats-updater`.
+  Go 1.26 or newer to build it, or the container image `awstats-updater`.
   It needs read access to the web server logs.
 - **Web interface:** the container image `awstats`, or Node.js 20 or newer.
 
@@ -101,6 +102,46 @@ settings in [webui/README.md](webui/README.md)).
 The web interface listens on `http://127.0.0.1:3000`. Publish it only through
 a reverse proxy with a login, because it shows IP addresses; see
 [webui/README.md](webui/README.md) for nginx and HAProxy.
+
+## IP geolocation
+
+Without help, the updater knows the country of a visitor only from the
+top-level domain of its host name, so with `DNSLookup=0` (the default) every
+visitor is "Unknown (IP address only)". With an MMDB database it looks up
+the country, and the city with its region, of each IP address. The countries
+report then shows real countries, and the web interface gets a "Cities" list.
+
+The database is DB-IP's free
+[IP to City Lite](https://db-ip.com/db/download/ip-to-city-lite)
+(about 120 MB as `.mmdb.gz`, a new file every month), licensed under
+[CC BY 4.0](https://creativecommons.org/licenses/by/4.0/): the web interface
+shows the required link "IP Geolocation by DB-IP" below the countries and the
+cities. Other files with the GeoIP2 City or Country layout work too, but the
+web interface always credits DB-IP.
+
+| Flag | Environment variable | Meaning |
+|------|----------------------|---------|
+| `-geoipdb=PATH` | `AWSTATS_GEOIP_DB` | The MMDB file. Not set: no lookup, as before. Set but missing: a warning, no lookup. |
+| `-geoipdownload` | `AWSTATS_GEOIP_DOWNLOAD=1` | Download `dbip-city-lite-YYYY-MM.mmdb.gz` from `download.db-ip.com` to that path when the file is missing or was built in an earlier month. Without a file of this month, it tries again at most once a day while the updater runs (`-every`); without any file it takes last month's. |
+
+The updater opens a changed file before each round. Without the download
+option, fetch the file yourself once a month, for example:
+
+```sh
+curl -fsSL https://download.db-ip.com/free/dbip-city-lite-$(date +%Y-%m).mmdb.gz \
+  | gunzip > /var/lib/awstats/dbip-city-lite.mmdb.tmp \
+  && mv /var/lib/awstats/dbip-city-lite.mmdb.tmp /var/lib/awstats/dbip-city-lite.mmdb
+```
+
+In the containers, uncomment the two variables in
+[`docker-compose.yml`](docker-compose.yml); the file then lives in the data
+directory (the web interface ignores it). For the systemd unit, see the
+comment in `contrib/systemd/awstats-update.service`.
+
+Cities go into the section `PLUGIN_geoip2_city` of the data files, in the
+format of the `geoip2_city` plugin of `awstats.pl` (`CC_City_Region`), with
+pages, hits, bandwidth and last access. Only lines read after the database
+is set get a country from it; earlier months stay as they are.
 
 ## Documentation
 
