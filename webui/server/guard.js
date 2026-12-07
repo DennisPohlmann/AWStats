@@ -1,0 +1,64 @@
+// Shared by the HTTP server and the MCP server: switches, the audit log and the rate limit.
+const crypto = require('crypto');
+
+function flag(name, def) {
+  const v = (process.env[name] || '').trim().toLowerCase();
+  if (!v) return def;
+  if (['1', 'true', 'yes', 'on'].includes(v)) return true;
+  if (['0', 'false', 'no', 'off'].includes(v)) return false;
+  throw new Error(`${name} must be true or false, not "${process.env[name]}"`);
+}
+function int(name, def) {
+  const v = (process.env[name] || '').trim();
+  if (!v) return def;
+  if (!/^\d{1,9}$/.test(v)) throw new Error(`${name} must be a whole number, not "${v}"`);
+  return +v;
+}
+
+// Structured audit log: one JSON line per request on stderr (stdout carries the MCP stdio stream).
+const AUDIT = flag('AWSTATS_AUDIT_LOG', true);
+let lastTs = 0;
+function audit(event, fields) {
+  if (!AUDIT) return;
+  const now = Math.max(Date.now(), lastTs); // non-decreasing within the stream, even if the clock steps back
+  lastTs = now;
+  process.stderr.write(JSON.stringify({ ts: new Date(now).toISOString(), event, ...fields }) + '\n');
+}
+
+// Who is asking: the user of the proxy's basic auth or the bearer token (as a hash), else the address.
+function principal(req) {
+  const [scheme, value = ''] = String(req.headers.authorization || '').split(' ');
+  if (/^basic$/i.test(scheme)) {
+    const user = Buffer.from(value, 'base64').toString('utf8').split(':')[0];
+    if (/^[\w.@-]{1,64}$/.test(user)) return `user:${user}`;
+  }
+  if (/^bearer$/i.test(scheme) && value) return `token:${crypto.createHash('sha256').update(value).digest('hex').slice(0, 12)}`;
+  return `addr:${req.socket.remoteAddress}`;
+}
+
+// Fixed one-minute window per principal; 0 switches it off.
+const LIMIT = int('AWSTATS_RATE_LIMIT', 300);
+let windowStart = 0;
+const counts = new Map();
+function rateLimited(who, now = Date.now()) {
+  if (!LIMIT) return 0;
+  if (now - windowStart >= 60000) { windowStart = now; counts.clear(); }
+  const n = (counts.get(who) || 0) + 1;
+  counts.set(who, n);
+  return n > LIMIT ? Math.ceil((windowStart + 60000 - now) / 1000) : 0; // seconds until the next window
+}
+
+// Headers for every response; pages get a Content Security Policy, data no caching.
+function secure(res, kind) {
+  res.setHeader('x-content-type-options', 'nosniff');
+  res.setHeader('referrer-policy', 'no-referrer');
+  res.setHeader('x-frame-options', 'DENY');
+  if (kind === 'page') {
+    res.setHeader('content-security-policy', "default-src 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; "
+      + "script-src 'self'; connect-src 'self'; font-src 'self' data:; object-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'");
+    res.setHeader('cache-control', 'no-cache');
+  } else if (kind === 'asset') res.setHeader('cache-control', 'public, max-age=31536000, immutable'); // file names carry a content hash
+  else res.setHeader('cache-control', 'no-store');
+}
+
+module.exports = { flag, int, audit, principal, rateLimited, secure };

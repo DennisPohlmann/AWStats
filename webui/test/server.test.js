@@ -4,6 +4,7 @@ const assert = require('node:assert');
 const path = require('path');
 process.env.AWSTATS_DATA_DIR = path.join(__dirname, '../testdata/data');
 process.env.AWSTATS_CONF_DIR = path.join(__dirname, '../testdata/conf');
+process.env.AWSTATS_AUDIT_LOG = 'false';
 const { api } = require('../server/index.js');
 const { forecast } = require('../server/forecast.js');
 const q = s => new URLSearchParams(s);
@@ -40,6 +41,16 @@ test('input validation', async () => {
   await assert.rejects(api(['apache', 'summary'], q('from=x')), /YYYYMM/);
   await assert.rejects(api(['apache', 'ip', '../etc/passwd'], q('')), /bad ip/);
   await assert.rejects(api(['apache', 'list', 'x;y'], q('')), /bad section/);
+  await assert.rejects(api(['apache', 'summary'], q('fromm=202611')), /unknown parameter fromm/);
+  await assert.rejects(api(['apache', 'summary'], q('from=202610&from=202611')), /more than once/);
+  await assert.rejects(api(['apache', 'list', 'DAY'], q('limit=0')), /limit/);
+  await assert.rejects(api(['apache', 'list', 'DAY'], q('limit=1001')), /limit/);
+  await assert.rejects(api(['apache', 'list', 'DAY'], q('offset=-1')), /offset/);
+  await assert.rejects(api(['apache', 'forecast'], q('days=366')), /days/);
+  await assert.rejects(api(['apache', 'forecast'], q('metric=x')), /metric/);
+  await assert.rejects(api(['sites', 'x'], q('')), /unknown endpoint/);
+  await assert.rejects(api(['apache', 'summary', 'x'], q('')), /unknown endpoint/);
+  assert.strictEqual((await api(['apache', 'list', 'DAY'], q('limit=1000&offset=0&q=&sort=hits'))).rows.length > 0, true);
 });
 
 test('forecast follows a weekly pattern with trend', () => {
@@ -115,6 +126,15 @@ test('HTTP: OpenAPI document, API docs page, read-only methods', async () => {
     assert.match(spec.openapi, /^3\.1/);
     for (const p of ['/sites', '/{site}/summary', '/{site}/list/{section}', '/{site}/ip/{host}', '/{site}/forecast']) assert.ok(spec.paths[p], p);
     assert.strictEqual((await fetch(base + '/api/sites', { method: 'POST' })).status, 405);
+    const v1 = await fetch(base + '/api/v1/sites');
+    assert.strictEqual(v1.status, 200);
+    assert.ok((await v1.json()).apache);
+    assert.strictEqual(v1.headers.get('cache-control'), 'no-store');
+    assert.strictEqual(v1.headers.get('x-content-type-options'), 'nosniff');
+    assert.strictEqual((await fetch(base + '/api/v1/openapi.json')).status, 200);
+    assert.strictEqual((await fetch(base + '/api/sites?x=1')).status, 400);
+    const page = await fetch(base + '/');
+    assert.match(page.headers.get('content-security-policy') || '', /frame-ancestors 'none'/);
     const r = await fetch(base + '/api-docs/', { redirect: 'manual' });
     assert.strictEqual(r.status, 301);
     assert.strictEqual(r.headers.get('location'), '../api-docs');

@@ -8,6 +8,7 @@ const { forecast } = require('./forecast');
 const { logFileFromConf, logFiles, searchIp } = require('./logsearch');
 const L = require('./labels.json');
 const mcp = require('./mcp');
+const { flag, audit, principal, rateLimited, secure } = require('./guard');
 const OPENAPI = require('./openapi.json');
 
 const DATA_DIR = process.env.AWSTATS_DATA_DIR || path.join(__dirname, '../testdata/data');
@@ -15,21 +16,14 @@ const CONF_DIR = process.env.AWSTATS_CONF_DIR || '/etc/awstats';
 const WEB_DIR = path.join(__dirname, '../web/dist');
 const PORT = +process.env.PORT || 3000;
 const HOST = process.env.HOST || '127.0.0.1'; // the UI shows visitor IPs: keep it local, publish via reverse proxy with auth
-// Host names the API answers to besides localhost and IP addresses. Blocks DNS rebinding:
-// a foreign web page whose name resolves to 127.0.0.1 still sends its own name as Host.
 // Switches: the web interface reads everything through the API, and the API docs describe it,
 // so both go off with the API.
-function flag(name, def) {
-  const v = (process.env[name] || '').trim().toLowerCase();
-  if (!v) return def;
-  if (['1', 'true', 'yes', 'on'].includes(v)) return true;
-  if (['0', 'false', 'no', 'off'].includes(v)) return false;
-  throw new Error(`${name} must be true or false, not "${process.env[name]}"`);
-}
 const API = flag('AWSTATS_API', true);
 const WEBUI = API && flag('AWSTATS_WEBUI', true);
 const API_DOCS = API && flag('AWSTATS_API_DOCS', true);
 const MCP = flag('AWSTATS_MCP', false); // the MCP endpoint calls the API functions directly, so it works without AWSTATS_API
+// Host names the API answers to besides localhost and IP addresses. Blocks DNS rebinding:
+// a foreign web page whose name resolves to 127.0.0.1 still sends its own name as Host.
 const ALLOWED_HOSTS = (process.env.AWSTATS_ALLOWED_HOSTS || '').toLowerCase().split(',').map(h => h.trim()).filter(Boolean);
 function hostAllowed(header = '') {
   const h = header.toLowerCase().replace(/:\d+$/, '').replace(/^\[(.*)\]$/, '$1');
@@ -147,7 +141,30 @@ function history(site, q, sites) {
 // ---- routes ---------------------------------------------------------------------------------
 function httpError(status, message) { return Object.assign(new Error(message), { status }); }
 
+// Every query parameter an endpoint takes, with its format. Anything else is refused.
+const PARAMS = {
+  from: [/^\d{6}$/, 'from/to must be YYYYMM'], to: [/^\d{6}$/, 'from/to must be YYYYMM'],
+  q: [/^[^\0]{0,255}$/, 'q must be at most 255 characters'], only: [/^ip$/, 'only must be ip'],
+  sort: [/^[A-Za-z]{1,32}$/, 'bad sort column'], offset: [/^\d{1,7}$/, 'offset must be 0 to 9999999'],
+  limit: [/^(1000|[1-9]\d{0,2})$/, 'limit must be 1 to 1000'], days: [/^(36[0-5]|3[0-5]\d|[12]\d\d|[1-9]\d?)$/, 'days must be 1 to 365'],
+  metric: [/^(visits|pages|hits|bandwidth)$/, 'bad metric'],
+};
+const ENDPOINTS = { // action: [path segments, query parameters]
+  sites: [1, []], summary: [2, ['from', 'to']], list: [3, ['from', 'to', 'q', 'only', 'sort', 'offset', 'limit']],
+  forecast: [2, ['metric', 'days']], ip: [3, []],
+};
+function checkRequest(parts, q) {
+  const [segments, allowed] = ENDPOINTS[parts[0] === 'sites' ? 'sites' : parts[1]] || [];
+  if (!segments || parts.length !== segments) throw httpError(404, 'unknown endpoint');
+  for (const k of new Set(q.keys())) {
+    if (!allowed.includes(k)) throw httpError(400, `unknown parameter ${k}`);
+    if (q.getAll(k).length > 1) throw httpError(400, `${k} given more than once`);
+    if (!PARAMS[k][0].test(q.get(k))) throw httpError(400, PARAMS[k][1]);
+  }
+}
+
 async function api(parts, q) {
+  checkRequest(parts, q);
   const sites = listSites(DATA_DIR);
   if (parts[0] === 'sites') return sites;
   const [site, action, arg] = parts;
@@ -176,7 +193,7 @@ async function api(parts, q) {
     if (needle) rows = rows.filter(r => Object.values(r).some(v => String(v).toLowerCase().includes(needle)));
     if (q.get('only') === 'ip') rows = rows.filter(r => net.isIP(String(Object.values(r)[0])) !== 0); // unresolved IP addresses
     rows = [...rows].sort(sort ? (a, b) => (+b[sort] || 0) - (+a[sort] || 0) : (a, b) => SORT_COL(b) - SORT_COL(a));
-    const offset = Math.max(0, +q.get('offset') || 0), limit = Math.min(1000, Math.max(1, +q.get('limit') || 50));
+    const offset = +q.get('offset') || 0, limit = +q.get('limit') || 50;
     const sum = {}; // column sums over the whole section, for percentages
     for (const r of sections[arg] || []) for (const [k, v] of Object.entries(r)) if (typeof v === 'number' && !MAX_KEYS.includes(k)) sum[k] = (sum[k] || 0) + v;
     return { total: rows.length, sum, rows: rows.slice(offset, offset + limit) };
@@ -184,8 +201,7 @@ async function api(parts, q) {
 
   if (action === 'forecast') {
     const metric = q.get('metric') || 'visits';
-    if (!['visits', 'pages', 'hits', 'bandwidth'].includes(metric)) throw httpError(400, 'bad metric');
-    const h = Math.min(365, Math.max(1, +q.get('days') || 30));
+    const h = +q.get('days') || 30;
     const days = aggregateCached(site, sites[site].map(ym => ({ ym, data: load(DATA_DIR, site, ym) }))).sections.DAY || [];
     // Fill missing days with 0 and drop the last (possibly incomplete) day.
     const series = [];
@@ -225,9 +241,22 @@ const fmt = d => d.toISOString().slice(0, 10).replace(/-/g, '');
 
 const MIME = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.svg': 'image/svg+xml', '.json': 'application/json', '.ico': 'image/x-icon', '.png': 'image/png' };
 
+// Path for the access log, without the host a request asks about (personal data).
+const route = p => p.replace(/^(\/api(?:\/v1)?\/[^/]+\/ip\/).*/, '$1{host}');
+
 const server = http.createServer(async (req, res) => {
   const url = new URL(req.url, 'http://x');
+  const isApi = url.pathname === '/api' || url.pathname.startsWith('/api/');
+  secure(res, isApi || url.pathname === '/mcp' ? 'data' : url.pathname.startsWith('/assets/') ? 'asset' : 'page');
+  if (isApi) {
+    const t0 = Date.now(), who = principal(req);
+    res.on('finish', () => audit('api.request', { method: req.method, route: route(url.pathname), status: res.statusCode, ms: Date.now() - t0, principal: who }));
+  }
   try {
+    if (isApi || url.pathname === '/mcp') {
+      const wait = rateLimited(principal(req));
+      if (wait) { res.setHeader('retry-after', String(wait)); throw httpError(429, 'too many requests'); }
+    }
     if (url.pathname === '/healthz') { // container health check: the data directory must be readable
       fs.accessSync(DATA_DIR, fs.constants.R_OK);
       res.writeHead(200, { 'content-type': 'text/plain' });
@@ -237,17 +266,18 @@ const server = http.createServer(async (req, res) => {
       if (!MCP) throw httpError(404, 'MCP server switched off (AWSTATS_MCP)');
       return await mcp.handleHttp(req, res, hostAllowed);
     }
-    if (url.pathname === '/api' || url.pathname.startsWith('/api/')) {
+    if (isApi) {
       if (!API) throw httpError(404, 'API switched off (AWSTATS_API)');
       if (!hostAllowed(req.headers.host)) throw httpError(403, 'host not allowed: add it to AWSTATS_ALLOWED_HOSTS');
       if (req.method !== 'GET' && req.method !== 'HEAD') { res.setHeader('allow', 'GET, HEAD'); throw httpError(405, 'read-only API: use GET'); }
-      if (url.pathname === '/api/openapi.json') {
+      const rest = url.pathname.replace(/^\/api(\/v1)?\/?/, ''); // /api/v1/... is the versioned base, /api/... the same
+      if (rest === 'openapi.json') {
         if (!API_DOCS) throw httpError(404, 'API docs switched off (AWSTATS_API_DOCS)');
         res.writeHead(200, { 'content-type': 'application/json; charset=utf-8' });
         return res.end(JSON.stringify(OPENAPI));
       }
       let parts;
-      try { parts = url.pathname.slice(5).split('/').map(decodeURIComponent); } catch { throw httpError(400, 'bad url encoding'); }
+      try { parts = rest.split('/').map(decodeURIComponent); } catch { throw httpError(400, 'bad url encoding'); }
       const body = JSON.stringify(await api(parts, url.searchParams));
       res.writeHead(200, { 'content-type': 'application/json; charset=utf-8' });
       return res.end(body);

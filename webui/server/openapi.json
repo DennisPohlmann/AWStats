@@ -4,187 +4,597 @@
     "title": "AWStats API",
     "version": "1.0.0",
     "summary": "Read-only JSON API over AWStats data files.",
-    "description": "The API the web interface uses, documented for scripts and other tools. It only reads the data files (and, for the host detail, the raw logs); there is nothing to write.\n\nIt has no login of its own: publish it only through a reverse proxy with authentication, like the web interface. Paths are relative to the server's base URL, so under a path prefix such as `/stats/` the sites are at `/stats/api/sites`.\n\nPeriods are months in the form `YYYYMM`. Without `from` and `to` an endpoint uses the newest month of the site; with `to` only, `from` defaults to `to`.\n\nErrors are JSON `{\"error\": \"...\"}` with status 400 (bad parameter), 403 (`Host` header not allowed, see `AWSTATS_ALLOWED_HOSTS`), 404 (unknown site or endpoint, or the API is switched off) or 405 (method other than GET or HEAD).",
-    "license": { "name": "GPL-3.0-or-later", "identifier": "GPL-3.0-or-later" }
+    "description": "The API the web interface uses, documented for scripts and other tools. It only reads the data files (and, for the host detail, the raw logs); there is nothing to write.\n\nIt has no login of its own: authentication is the job of the reverse proxy in front of it (basic auth, OIDC, ...), which also terminates TLS. Publish it only that way, like the web interface.\n\nThe versioned base is `<base URL>/api/v1`; `<base URL>/api` answers the same and is what the web interface uses. Under a path prefix such as `/stats/` the sites are at `/stats/api/v1/sites`.\n\nPeriods are months in the form `YYYYMM`. Without `from` and `to` an endpoint uses the newest month of the site; with `to` only, `from` defaults to `to`.\n\nEvery endpoint takes only the query parameters listed for it, each at most once and in the format given; anything else is refused with 400.\n\nErrors are JSON `{\"error\": \"...\"}` with status 400 (bad or unknown parameter), 403 (`Host` header not allowed, see `AWSTATS_ALLOWED_HOSTS`), 404 (unknown site or endpoint, or the API is switched off), 405 (method other than GET or HEAD) or 429 (more than `AWSTATS_RATE_LIMIT` requests a minute from one user or address; `Retry-After` says when to try again). Responses carry `Cache-Control: no-store`.",
+    "license": {
+      "name": "GPL-3.0-or-later",
+      "identifier": "GPL-3.0-or-later"
+    }
   },
-  "servers": [{ "url": ".", "description": "The directory of this document, i.e. <base URL>/api" }],
+  "servers": [
+    {
+      "url": "v1",
+      "description": "<base URL>/api/v1 (this document is at <base URL>/api/openapi.json)"
+    }
+  ],
   "tags": [
-    { "name": "Sites", "description": "Configured sites and their months" },
-    { "name": "Reports", "description": "Totals and report sections for a period" },
-    { "name": "Hosts", "description": "One visitor host in detail" },
-    { "name": "Forecast", "description": "Daily forecast from the whole history" }
+    {
+      "name": "Sites",
+      "description": "Configured sites and their months"
+    },
+    {
+      "name": "Reports",
+      "description": "Totals and report sections for a period"
+    },
+    {
+      "name": "Hosts",
+      "description": "One visitor host in detail"
+    },
+    {
+      "name": "Forecast",
+      "description": "Daily forecast from the whole history"
+    }
   ],
   "paths": {
     "/sites": {
       "get": {
-        "tags": ["Sites"],
+        "tags": [
+          "Sites"
+        ],
         "operationId": "listSites",
         "summary": "List sites",
         "description": "Every site with data files (`awstatsMMYYYY.<site>.txt`), with the months it has data for, oldest first.",
         "responses": {
           "200": {
             "description": "Site name to months",
-            "content": { "application/json": {
-              "schema": { "type": "object", "additionalProperties": { "type": "array", "items": { "$ref": "#/components/schemas/Month" } } },
-              "example": { "example.com": ["202609", "202610", "202611"] }
-            } }
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": {
+                    "type": "array",
+                    "items": {
+                      "$ref": "#/components/schemas/Month"
+                    }
+                  }
+                },
+                "example": {
+                  "example.com": [
+                    "202609",
+                    "202610",
+                    "202611"
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "429": {
+            "$ref": "#/components/responses/TooManyRequests"
           }
         }
       }
     },
     "/{site}/summary": {
       "get": {
-        "tags": ["Reports"],
+        "tags": [
+          "Reports"
+        ],
         "operationId": "getSummary",
         "summary": "Summary of a period",
         "description": "Totals, the monthly history of the years the period touches, and every report section of the period. Sections that are lists (hosts, pages, countries, browsers, ...) are cut to their top 100 rows by pages (or hits, count, visits) and carry the row count and the column sums of the whole list; use `/{site}/list/{section}` for the rest. `DAY`, `TIME`, `SESSION`, `FILESIZE`, `REQUESTTIME`, `ORIGIN` and `MISC` are sent whole, as plain arrays.",
         "parameters": [
-          { "$ref": "#/components/parameters/site" },
-          { "$ref": "#/components/parameters/from" },
-          { "$ref": "#/components/parameters/to" }
+          {
+            "$ref": "#/components/parameters/site"
+          },
+          {
+            "$ref": "#/components/parameters/from"
+          },
+          {
+            "$ref": "#/components/parameters/to"
+          }
         ],
         "responses": {
           "200": {
             "description": "Summary",
-            "content": { "application/json": { "schema": {
-              "type": "object",
-              "required": ["general", "sections", "history"],
-              "properties": {
-                "general": { "$ref": "#/components/schemas/General" },
-                "sections": {
+            "content": {
+              "application/json": {
+                "schema": {
                   "type": "object",
-                  "description": "Section name (see `Section`) to its rows.",
-                  "additionalProperties": { "oneOf": [
-                    { "$ref": "#/components/schemas/RowPage" },
-                    { "type": "array", "items": { "$ref": "#/components/schemas/Row" } }
-                  ] }
-                },
-                "history": { "type": "array", "items": { "$ref": "#/components/schemas/HistoryMonth" } }
+                  "required": [
+                    "general",
+                    "sections",
+                    "history"
+                  ],
+                  "properties": {
+                    "general": {
+                      "$ref": "#/components/schemas/General"
+                    },
+                    "sections": {
+                      "type": "object",
+                      "description": "Section name (see `Section`) to its rows.",
+                      "additionalProperties": {
+                        "oneOf": [
+                          {
+                            "$ref": "#/components/schemas/RowPage"
+                          },
+                          {
+                            "type": "array",
+                            "items": {
+                              "$ref": "#/components/schemas/Row"
+                            }
+                          }
+                        ]
+                      }
+                    },
+                    "history": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/HistoryMonth"
+                      }
+                    }
+                  }
+                }
               }
-            } } }
+            }
           },
-          "400": { "$ref": "#/components/responses/BadRequest" },
-          "404": { "$ref": "#/components/responses/NotFound" }
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "429": {
+            "$ref": "#/components/responses/TooManyRequests"
+          }
         }
       }
     },
     "/{site}/list/{section}": {
       "get": {
-        "tags": ["Reports"],
+        "tags": [
+          "Reports"
+        ],
         "operationId": "getSection",
         "summary": "One report section, searchable and paged",
         "description": "All rows of one section over the period, filtered, sorted and paged. Example: the countries of the last three months are `DOMAIN` with `from` and `to`; the hosts whose name or address contains `84.1` are `VISITOR` with `q=84.1`.",
         "parameters": [
-          { "$ref": "#/components/parameters/site" },
-          { "name": "section", "in": "path", "required": true, "schema": { "$ref": "#/components/schemas/Section" } },
-          { "$ref": "#/components/parameters/from" },
-          { "$ref": "#/components/parameters/to" },
-          { "name": "q", "in": "query", "description": "Keep only rows where any value contains this text (case-insensitive).", "schema": { "type": "string" } },
-          { "name": "only", "in": "query", "description": "`ip`: keep only rows whose key is an IP address (unresolved hosts).", "schema": { "type": "string", "enum": ["ip"] } },
-          { "name": "sort", "in": "query", "description": "Numeric column to sort by, descending, e.g. `hits` or `bandwidth`. Default: pages, else hits, count or visits.", "schema": { "type": "string" } },
-          { "name": "offset", "in": "query", "schema": { "type": "integer", "minimum": 0, "default": 0 } },
-          { "name": "limit", "in": "query", "schema": { "type": "integer", "minimum": 1, "maximum": 1000, "default": 50 } }
+          {
+            "$ref": "#/components/parameters/site"
+          },
+          {
+            "name": "section",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/Section"
+            }
+          },
+          {
+            "$ref": "#/components/parameters/from"
+          },
+          {
+            "$ref": "#/components/parameters/to"
+          },
+          {
+            "name": "q",
+            "in": "query",
+            "description": "Keep only rows where any value contains this text (case-insensitive).",
+            "schema": {
+              "type": "string",
+              "maxLength": 255
+            }
+          },
+          {
+            "name": "only",
+            "in": "query",
+            "description": "`ip`: keep only rows whose key is an IP address (unresolved hosts).",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "ip"
+              ]
+            }
+          },
+          {
+            "name": "sort",
+            "in": "query",
+            "description": "Numeric column to sort by, descending, e.g. `hits` or `bandwidth`. Default: pages, else hits, count or visits.",
+            "schema": {
+              "type": "string",
+              "pattern": "^[A-Za-z]{1,32}$"
+            }
+          },
+          {
+            "name": "offset",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 9999999,
+              "default": 0
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 1000,
+              "default": 50
+            }
+          }
         ],
         "responses": {
-          "200": { "description": "Rows", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/RowPage" } } } },
-          "400": { "$ref": "#/components/responses/BadRequest" },
-          "404": { "$ref": "#/components/responses/NotFound" }
+          "200": {
+            "description": "Rows",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RowPage"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "429": {
+            "$ref": "#/components/responses/TooManyRequests"
+          }
         }
       }
     },
     "/{site}/ip/{host}": {
       "get": {
-        "tags": ["Hosts"],
+        "tags": [
+          "Hosts"
+        ],
         "operationId": "getHost",
         "summary": "One host in detail",
         "description": "The monthly values AWStats stored for a host (IP address or resolved name), and its requests from the raw logs, rotated `.gz` files included (newest 2,000). The log search needs the logs mounted and `LogFile` in the config, or `AWSTATS_LOG_FILES`; it reads the logs on every call. The result is personal data.",
         "parameters": [
-          { "$ref": "#/components/parameters/site" },
-          { "name": "host", "in": "path", "required": true, "schema": { "type": "string", "pattern": "^[\\w.:-]{1,255}$" }, "example": "203.0.113.7" }
+          {
+            "$ref": "#/components/parameters/site"
+          },
+          {
+            "name": "host",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[\\w.:-]{1,255}$"
+            },
+            "example": "203.0.113.7"
+          }
         ],
         "responses": {
           "200": {
             "description": "Host detail",
-            "content": { "application/json": { "schema": {
-              "type": "object",
-              "required": ["host", "months", "log"],
-              "properties": {
-                "host": { "type": "string" },
-                "months": { "type": "array", "items": { "allOf": [{ "$ref": "#/components/schemas/Row" }, { "type": "object", "properties": { "month": { "$ref": "#/components/schemas/Month" } } }] } },
-                "log": {
+            "content": {
+              "application/json": {
+                "schema": {
                   "type": "object",
+                  "required": [
+                    "host",
+                    "months",
+                    "log"
+                  ],
                   "properties": {
-                    "hits": { "type": "array", "items": { "$ref": "#/components/schemas/LogHit" } },
-                    "total": { "type": "integer", "description": "Matching lines, including those not sent" },
-                    "truncated": { "type": "boolean" },
-                    "files": { "type": "array", "items": { "type": "string" }, "description": "Searched log files (names only)" },
-                    "skipped": { "type": "array", "items": { "type": "string" }, "description": "Unreadable or corrupt files" },
-                    "note": { "type": ["string", "null"] }
+                    "host": {
+                      "type": "string"
+                    },
+                    "months": {
+                      "type": "array",
+                      "items": {
+                        "allOf": [
+                          {
+                            "$ref": "#/components/schemas/Row"
+                          },
+                          {
+                            "type": "object",
+                            "properties": {
+                              "month": {
+                                "$ref": "#/components/schemas/Month"
+                              }
+                            }
+                          }
+                        ]
+                      }
+                    },
+                    "log": {
+                      "type": "object",
+                      "properties": {
+                        "hits": {
+                          "type": "array",
+                          "items": {
+                            "$ref": "#/components/schemas/LogHit"
+                          }
+                        },
+                        "total": {
+                          "type": "integer",
+                          "description": "Matching lines, including those not sent"
+                        },
+                        "truncated": {
+                          "type": "boolean"
+                        },
+                        "files": {
+                          "type": "array",
+                          "items": {
+                            "type": "string"
+                          },
+                          "description": "Searched log files (names only)"
+                        },
+                        "skipped": {
+                          "type": "array",
+                          "items": {
+                            "type": "string"
+                          },
+                          "description": "Unreadable or corrupt files"
+                        },
+                        "note": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        }
+                      }
+                    }
                   }
                 }
               }
-            } } }
+            }
           },
-          "400": { "$ref": "#/components/responses/BadRequest" },
-          "404": { "$ref": "#/components/responses/NotFound" }
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "429": {
+            "$ref": "#/components/responses/TooManyRequests"
+          }
         }
       }
     },
     "/{site}/forecast": {
       "get": {
-        "tags": ["Forecast"],
+        "tags": [
+          "Forecast"
+        ],
         "operationId": "getForecast",
         "summary": "Daily forecast",
         "description": "Holt-Winters (trend and weekly pattern) over the daily values of the whole history, with a 95 % band. The last, possibly incomplete day is left out. Needs at least 14 days.",
         "parameters": [
-          { "$ref": "#/components/parameters/site" },
-          { "name": "metric", "in": "query", "schema": { "type": "string", "enum": ["visits", "pages", "hits", "bandwidth"], "default": "visits" } },
-          { "name": "days", "in": "query", "description": "Days ahead", "schema": { "type": "integer", "minimum": 1, "maximum": 365, "default": 30 } }
+          {
+            "$ref": "#/components/parameters/site"
+          },
+          {
+            "name": "metric",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "visits",
+                "pages",
+                "hits",
+                "bandwidth"
+              ],
+              "default": "visits"
+            }
+          },
+          {
+            "name": "days",
+            "in": "query",
+            "description": "Days ahead",
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 365,
+              "default": 30
+            }
+          }
         ],
         "responses": {
           "200": {
             "description": "History and forecast",
-            "content": { "application/json": { "schema": {
-              "type": "object",
-              "required": ["history", "forecast"],
-              "properties": {
-                "history": { "type": "array", "items": { "type": "object", "properties": { "date": { "$ref": "#/components/schemas/Date" }, "value": { "type": "number" } } } },
-                "forecast": {
-                  "oneOf": [
-                    { "type": "null" },
-                    { "type": "object", "properties": {
-                      "dates": { "type": "array", "items": { "$ref": "#/components/schemas/Date" } },
-                      "mean": { "type": "array", "items": { "type": "number" } },
-                      "lower": { "type": "array", "items": { "type": "number" } },
-                      "upper": { "type": "array", "items": { "type": "number" } },
-                      "params": { "type": "object", "properties": { "alpha": { "type": "number" }, "beta": { "type": "number" }, "gamma": { "type": "number" }, "rmse": { "type": "number" } } }
-                    } }
-                  ]
-                },
-                "note": { "type": "string", "description": "Set when there is too little history" }
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "history",
+                    "forecast"
+                  ],
+                  "properties": {
+                    "history": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "date": {
+                            "$ref": "#/components/schemas/Date"
+                          },
+                          "value": {
+                            "type": "number"
+                          }
+                        }
+                      }
+                    },
+                    "forecast": {
+                      "oneOf": [
+                        {
+                          "type": "null"
+                        },
+                        {
+                          "type": "object",
+                          "properties": {
+                            "dates": {
+                              "type": "array",
+                              "items": {
+                                "$ref": "#/components/schemas/Date"
+                              }
+                            },
+                            "mean": {
+                              "type": "array",
+                              "items": {
+                                "type": "number"
+                              }
+                            },
+                            "lower": {
+                              "type": "array",
+                              "items": {
+                                "type": "number"
+                              }
+                            },
+                            "upper": {
+                              "type": "array",
+                              "items": {
+                                "type": "number"
+                              }
+                            },
+                            "params": {
+                              "type": "object",
+                              "properties": {
+                                "alpha": {
+                                  "type": "number"
+                                },
+                                "beta": {
+                                  "type": "number"
+                                },
+                                "gamma": {
+                                  "type": "number"
+                                },
+                                "rmse": {
+                                  "type": "number"
+                                }
+                              }
+                            }
+                          }
+                        }
+                      ]
+                    },
+                    "note": {
+                      "type": "string",
+                      "description": "Set when there is too little history"
+                    }
+                  }
+                }
               }
-            } } }
+            }
           },
-          "400": { "$ref": "#/components/responses/BadRequest" },
-          "404": { "$ref": "#/components/responses/NotFound" }
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "429": {
+            "$ref": "#/components/responses/TooManyRequests"
+          }
         }
       }
     }
   },
   "components": {
     "parameters": {
-      "site": { "name": "site", "in": "path", "required": true, "description": "Site name as listed by `/sites` (the config name)", "schema": { "type": "string" }, "example": "example.com" },
-      "from": { "name": "from", "in": "query", "description": "First month of the period (default: `to`)", "schema": { "$ref": "#/components/schemas/Month" } },
-      "to": { "name": "to", "in": "query", "description": "Last month of the period (default: the newest month)", "schema": { "$ref": "#/components/schemas/Month" } }
+      "site": {
+        "name": "site",
+        "in": "path",
+        "required": true,
+        "description": "Site name as listed by `/sites` (the config name)",
+        "schema": {
+          "type": "string",
+          "maxLength": 255
+        },
+        "example": "example.com"
+      },
+      "from": {
+        "name": "from",
+        "in": "query",
+        "description": "First month of the period (default: `to`)",
+        "schema": {
+          "$ref": "#/components/schemas/Month"
+        }
+      },
+      "to": {
+        "name": "to",
+        "in": "query",
+        "description": "Last month of the period (default: the newest month)",
+        "schema": {
+          "$ref": "#/components/schemas/Month"
+        }
+      }
     },
     "responses": {
-      "BadRequest": { "description": "Bad parameter", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Error" } } } },
-      "NotFound": { "description": "Unknown site or endpoint", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Error" } } } }
+      "BadRequest": {
+        "description": "Bad parameter",
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/Error"
+            }
+          }
+        }
+      },
+      "NotFound": {
+        "description": "Unknown site or endpoint",
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/Error"
+            }
+          }
+        }
+      },
+      "TooManyRequests": {
+        "description": "Rate limit reached",
+        "headers": {
+          "Retry-After": {
+            "schema": {
+              "type": "integer"
+            },
+            "description": "Seconds until the next window"
+          }
+        },
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/Error"
+            }
+          }
+        }
+      }
     },
     "schemas": {
-      "Month": { "type": "string", "pattern": "^\\d{6}$", "description": "YYYYMM", "example": "202611" },
-      "Date": { "type": "string", "pattern": "^\\d{8}$", "description": "YYYYMMDD", "example": "20261107" },
-      "Error": { "type": "object", "required": ["error"], "properties": { "error": { "type": "string" } } },
+      "Month": {
+        "type": "string",
+        "pattern": "^\\d{6}$",
+        "description": "YYYYMM",
+        "example": "202611"
+      },
+      "Date": {
+        "type": "string",
+        "pattern": "^\\d{8}$",
+        "description": "YYYYMMDD",
+        "example": "20261107"
+      },
+      "Error": {
+        "type": "object",
+        "required": [
+          "error"
+        ],
+        "properties": {
+          "error": {
+            "type": "string"
+          }
+        }
+      },
       "Section": {
         "type": "string",
         "pattern": "^[A-Za-z_0-9]+$",
@@ -195,59 +605,164 @@
         "type": "object",
         "description": "One row of a section. The first property is the key (`id`, `host`, `url`, `date`, `code`, ...); the others are numbers such as `pages`, `hits`, `bandwidth` (bytes), `visits`, `count`, and `lastVisit` (YYYYMMDDhhmmss). Rows of OS, BROWSER, ROBOT, WORMS, SEREFERRALS, DOMAIN, ERRORS and FILETYPES also carry a readable `label` (browsers also `group` and `family`, operating systems `family` and `familyLabel`).",
         "additionalProperties": true,
-        "example": { "id": "de", "pages": 1002, "hits": 3052, "bandwidth": 117483309, "label": "Germany" }
+        "example": {
+          "id": "de",
+          "pages": 1002,
+          "hits": 3052,
+          "bandwidth": 117483309,
+          "label": "Germany"
+        }
       },
       "RowPage": {
         "type": "object",
-        "required": ["total", "sum", "rows"],
+        "required": [
+          "total",
+          "sum",
+          "rows"
+        ],
         "properties": {
-          "total": { "type": "integer", "description": "Rows in the whole (filtered) list" },
-          "sum": { "type": "object", "additionalProperties": { "type": "number" }, "description": "Column sums over the whole section, for shares" },
-          "rows": { "type": "array", "items": { "$ref": "#/components/schemas/Row" } }
+          "total": {
+            "type": "integer",
+            "description": "Rows in the whole (filtered) list"
+          },
+          "sum": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "number"
+            },
+            "description": "Column sums over the whole section, for shares"
+          },
+          "rows": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Row"
+            }
+          }
         }
       },
       "General": {
         "type": "object",
         "properties": {
-          "TotalVisits": { "type": "integer" },
-          "TotalUnique": { "type": "integer", "description": "Unique visitors as AWStats counts them; only for a single month" },
-          "TotalUniqueSum": { "type": "integer", "description": "Sum of the monthly unique visitors (an upper bound for longer periods)" },
-          "DistinctHosts": { "type": "integer", "description": "Distinct hosts over the whole period" },
-          "MonthHostsKnown": { "type": "integer" },
-          "MonthHostsUnknown": { "type": "integer" },
-          "months": { "type": "integer", "description": "Months with data in the period" },
-          "FirstTime": { "type": ["integer", "null"], "description": "First visit, YYYYMMDDhhmmss" },
-          "LastTime": { "type": ["integer", "null"], "description": "Last visit, YYYYMMDDhhmmss" },
-          "LastUpdate": { "type": ["integer", "null"], "description": "Last update of the data, YYYYMMDDhhmmss" }
+          "TotalVisits": {
+            "type": "integer"
+          },
+          "TotalUnique": {
+            "type": "integer",
+            "description": "Unique visitors as AWStats counts them; only for a single month"
+          },
+          "TotalUniqueSum": {
+            "type": "integer",
+            "description": "Sum of the monthly unique visitors (an upper bound for longer periods)"
+          },
+          "DistinctHosts": {
+            "type": "integer",
+            "description": "Distinct hosts over the whole period"
+          },
+          "MonthHostsKnown": {
+            "type": "integer"
+          },
+          "MonthHostsUnknown": {
+            "type": "integer"
+          },
+          "months": {
+            "type": "integer",
+            "description": "Months with data in the period"
+          },
+          "FirstTime": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "description": "First visit, YYYYMMDDhhmmss"
+          },
+          "LastTime": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "description": "Last visit, YYYYMMDDhhmmss"
+          },
+          "LastUpdate": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "description": "Last update of the data, YYYYMMDDhhmmss"
+          }
         }
       },
       "HistoryMonth": {
         "type": "object",
         "properties": {
-          "ym": { "$ref": "#/components/schemas/Month" },
-          "unique": { "type": "integer" },
-          "visits": { "type": "integer" },
-          "pages": { "type": "integer" },
-          "hits": { "type": "integer" },
-          "bandwidth": { "type": "integer" }
+          "ym": {
+            "$ref": "#/components/schemas/Month"
+          },
+          "unique": {
+            "type": "integer"
+          },
+          "visits": {
+            "type": "integer"
+          },
+          "pages": {
+            "type": "integer"
+          },
+          "hits": {
+            "type": "integer"
+          },
+          "bandwidth": {
+            "type": "integer"
+          }
         }
       },
       "LogHit": {
         "type": "object",
         "description": "A request from the raw log. Lines in the combined format are split into fields; others come as `raw`.",
         "properties": {
-          "file": { "type": "string" },
-          "time": { "type": "string", "example": "07/Nov/2026:13:23:56 +0000" },
-          "method": { "type": "string" },
-          "url": { "type": "string" },
-          "status": { "type": "integer" },
-          "bytes": { "type": "integer" },
-          "referer": { "type": "string" },
-          "agent": { "type": "string" },
-          "user": { "type": "string" },
-          "raw": { "type": "string" }
+          "file": {
+            "type": "string"
+          },
+          "time": {
+            "type": "string",
+            "example": "07/Nov/2026:13:23:56 +0000"
+          },
+          "method": {
+            "type": "string"
+          },
+          "url": {
+            "type": "string"
+          },
+          "status": {
+            "type": "integer"
+          },
+          "bytes": {
+            "type": "integer"
+          },
+          "referer": {
+            "type": "string"
+          },
+          "agent": {
+            "type": "string"
+          },
+          "user": {
+            "type": "string"
+          },
+          "raw": {
+            "type": "string"
+          }
         }
       }
+    },
+    "securitySchemes": {
+      "proxyAuth": {
+        "type": "http",
+        "scheme": "basic",
+        "description": "Checked by the reverse proxy in front of the server, not by the server itself (see webui/README.md). Any scheme the proxy supports works the same way."
+      }
     }
-  }
+  },
+  "security": [
+    {
+      "proxyAuth": []
+    }
+  ]
 }

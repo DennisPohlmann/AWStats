@@ -7,7 +7,7 @@ import '@scalar/api-reference/style.css';
 const api = new URL('api', location.href).pathname;
 createApiReference('#app', {
   url: `${api}/openapi.json`,
-  servers: [{ url: api }],
+  servers: [{ url: `${api}/v1` }],
   proxyUrl: '',
   // nothing leaves this server: no telemetry, no Scalar AI agent
   telemetry: false,
