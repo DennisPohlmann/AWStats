@@ -20,14 +20,16 @@
 # /var/lib/awstats, LogFile a path mounted into the container, and the data
 # directory writable for uid 1000. For the IP search in the raw logs, mount
 # the configs and logs into the web container too (or set
-# AWSTATS_LOG_FILES). See README.md and webui/README.md.
+# AWSTATS_LOG_FILES). Countries and cities of IP addresses: set
+# AWSTATS_GEOIP_DB (and AWSTATS_GEOIP_DOWNLOAD=1) for the updater, see the
+# section "IP geolocation" in README.md. See README.md and webui/README.md.
 
 # Base images pinned by digest, so Dependabot can update them (a new digest
 # behind the same tag is an Alpine, Node or Go patch).
 FROM golang:1.27-alpine@sha256:70bd7ddea8b6cbe5d6943cde279d6b67feb10cc924fb9100d1d8757c1575b280 AS go
 ARG VERSION=dev
 WORKDIR /src
-COPY go.mod ./
+COPY go.mod go.sum ./
 COPY cmd/ ./cmd/
 RUN CGO_ENABLED=0 go build -trimpath -ldflags "-s -w -X main.version=${VERSION}" -o /awstats ./cmd/awstats
 

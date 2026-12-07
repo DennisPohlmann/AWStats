@@ -34,6 +34,23 @@ updates:
       release-tools:
         patterns: ["*"]
 
+  # Go modules of the updater (cmd/awstats).
+  - package-ecosystem: gomod
+    directory: /
+    schedule:
+      interval: weekly
+      day: monday
+      time: "06:00"
+      timezone: Europe/Berlin
+    cooldown:
+      default-days: 5
+    commit-message:
+      prefix: fix
+      include: scope
+    groups:
+      go:
+        patterns: ["*"]
+
   - package-ecosystem: github-actions
     directory: /
     schedule:

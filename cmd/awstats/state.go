@@ -14,6 +14,8 @@ type month struct {
 
 	domP, domH, domK map[string]int64
 
+	cityP, cityH, cityK, cityL map[string]int64 // GeoIP cities, see geoip.go
+
 	hostP, hostH, hostK, hostL, hostS map[string]int64
 	hostU                             map[string]string
 	waitL, waitS                      map[string]int64
@@ -60,6 +62,7 @@ func newMonth(year, mon string, trap []string) *month {
 	m := &month{year: year, mon: mon,
 		dayPages: m64(), dayHits: m64(), dayBytes: m64(), dayVisits: m64(),
 		domP: m64(), domH: m64(), domK: m64(),
+		cityP: m64(), cityH: m64(), cityK: m64(), cityL: m64(),
 		hostP: m64(), hostH: m64(), hostK: m64(), hostL: m64(), hostS: m64(), hostU: map[string]string{},
 		waitL: m64(), waitS: m64(), waitE: map[string]string{}, waitU: map[string]string{},
 		loginP: m64(), loginH: m64(), loginK: m64(), loginL: m64(),

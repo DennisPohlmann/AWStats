@@ -8,6 +8,9 @@ After=network-online.target
 [Service]
 Type=oneshot
 ExecStart=/usr/local/bin/awstats -all
+# Countries and cities of IP addresses from DB-IP's IP to City Lite (see README.md):
+#Environment=AWSTATS_GEOIP_DB=/var/lib/awstats/dbip-city-lite.mmdb
+#Environment=AWSTATS_GEOIP_DOWNLOAD=1
 # A user that can read the logs (often group adm) and write DirData, e.g.
 #   useradd --system --gid adm --no-create-home awstats
 #   install -d -o awstats /var/lib/awstats

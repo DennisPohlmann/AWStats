@@ -33,6 +33,11 @@ services:
     build:
       context: .
       target: updater
+    # Countries and cities of IP addresses from DB-IP's IP to City Lite (CC BY
+    # 4.0), downloaded once a month into the data directory; see README.md.
+    # environment:
+    #   AWSTATS_GEOIP_DB: /var/lib/awstats/dbip-city-lite.mmdb
+    #   AWSTATS_GEOIP_DOWNLOAD: "1"
     volumes:
       - ${AWSTATS_DATA:-/var/lib/awstats}:/var/lib/awstats
       - ${AWSTATS_CONF:-/etc/awstats}:/etc/awstats:ro

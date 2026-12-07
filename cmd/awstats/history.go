@@ -206,6 +206,12 @@ func (u *updater) merge(h *month, df *dataFile) {
 		addIf(h.domH, r[0], fi(r, 2))
 		addIf(h.domK, r[0], fi(r, 3))
 	}
+	for _, r := range s[geoCitySection] {
+		addIf(h.cityP, r[0], fi(r, 1))
+		addIf(h.cityH, r[0], fi(r, 2))
+		addIf(h.cityK, r[0], fi(r, 3))
+		h.cityL[r[0]] = max(h.cityL[r[0]], fi(r, 4))
+	}
 	for _, r := range s["SESSION"] {
 		h.session[r[0]] += fi(r, 1)
 	}
@@ -295,7 +301,7 @@ func (u *updater) merge(h *month, df *dataFile) {
 		h.requesttime[r[0]] += fi(r, 1)
 	}
 	for name := range s {
-		if strings.HasPrefix(name, "EXTRA_") || strings.HasPrefix(name, "PLUGIN_") {
+		if strings.HasPrefix(name, "EXTRA_") || strings.HasPrefix(name, "PLUGIN_") && name != geoCitySection {
 			fmt.Fprintf(os.Stderr, "Warning: section %s of the existing data file is not supported and is dropped.\n", name)
 		}
 	}
@@ -483,6 +489,15 @@ func (u *updater) saveMonth(lastLineNb, lastLineOffset, lastLineChecksum int64) 
 		w("%s %d %d %d\n", k, h.domP[k], h.domH[k], h.domK[k])
 	}
 	w("END_DOMAIN\n")
+
+	if len(h.cityH) > 0 {
+		section(geoCitySection, "# Plugin key - Pages - Hits - Bandwidth - Last access")
+		w("BEGIN_%s %d\n", geoCitySection, len(h.cityH))
+		for _, k := range sortedKeys(h.cityH, h.cityH) {
+			w("%s %d %d %d %s\n", k, h.cityP[k], h.cityH[k], h.cityK[k], opt(h.cityL[k]))
+		}
+		w("END_%s\n", geoCitySection)
+	}
 
 	section("CLUSTER", "# Cluster ID - Pages - Hits - Bandwidth")
 	w("BEGIN_CLUSTER %d\n", len(h.clusterH))
@@ -701,7 +716,6 @@ func (u *updater) saveMonth(lastLineNb, lastLineOffset, lastLineChecksum int64) 
 	head.WriteString("# direct I/O access. If you made changes somewhere in this file, you should\n")
 	head.WriteString("# also remove completely the MAP section (AWStats will rewrite it at next\n")
 	head.WriteString("# update).\n")
-	fmt.Fprintf(&head, "BEGIN_MAP %d\n", 27+len(codes)) // awstats.pl writes 27 + codes although it lists 29 + codes
 	names := append(append([]string{}, mapOrder...), func() []string {
 		var out []string
 		for _, cd := range codes {
@@ -709,6 +723,10 @@ func (u *updater) saveMonth(lastLineNb, lastLineOffset, lastLineChecksum int64) 
 		}
 		return out
 	}()...)
+	if len(h.cityH) > 0 {
+		names = append(names, geoCitySection)
+	}
+	fmt.Fprintf(&head, "BEGIN_MAP %d\n", len(names)-2) // awstats.pl writes 27 + codes although it lists 29 + codes
 	mapLen := head.Len() + len("END_MAP\n")
 	for _, n := range names {
 		mapLen += len("POS_"+n+" ") + 20 + 1

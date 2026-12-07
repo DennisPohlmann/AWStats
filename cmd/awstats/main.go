@@ -40,6 +40,8 @@ func main() {
 		showVer    = flag.Bool("version", false, "print the version")
 		all        = flag.Bool("all", false, "update every awstats.<name>.conf in -configdir (default /etc/awstats)")
 		every      = flag.Duration("every", 0, "repeat the update at this interval, e.g. -every=1h (default: run once)")
+		geoDB      = flag.String("geoipdb", os.Getenv("AWSTATS_GEOIP_DB"), "MMDB file for countries and cities of IP addresses, e.g. DB-IP IP to City Lite (default $AWSTATS_GEOIP_DB)")
+		geoDL      = flag.Bool("geoipdownload", os.Getenv("AWSTATS_GEOIP_DOWNLOAD") == "1", "download DB-IP IP to City Lite to -geoipdb once a month (default: $AWSTATS_GEOIP_DOWNLOAD=1)")
 	)
 	flag.CommandLine.Init(os.Args[0], flag.ContinueOnError)
 	// awstats.pl accepts -LogFile=... and -configdir=...; accept any case for the flag names.
@@ -65,7 +67,13 @@ func main() {
 	if *all && *configDir == "" {
 		*configDir = "/etc/awstats"
 	}
+	if *geoDL && *geoDB == "" {
+		fmt.Fprintln(os.Stderr, "Error: -geoipdownload needs -geoipdb (or AWSTATS_GEOIP_DB)")
+		os.Exit(2)
+	}
+	geo.path, geo.download = *geoDB, *geoDL
 	update := func() bool {
+		geoRefresh(time.Now())
 		names := []string{*configName}
 		if *all {
 			var err error

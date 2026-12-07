@@ -860,10 +860,23 @@ func (u *updater) countHost(h *month, host, url, ua string, field []string, time
 	c, f := u.c, u.lf
 	hostResolved, isIP := u.resolve(host)
 	domain := "ip"
-	if !isIP {
+	g := geoLookup(host)
+	if g.country != "" {
+		domain = g.country
+	} else if !isIP {
 		if dm := reDomainTLD.FindStringSubmatch(hostResolved); dm != nil {
 			domain = dm[1]
 		}
+	}
+	if g.city != "" {
+		if pageBool {
+			h.cityP[g.city]++
+			h.cityL[g.city] = max(h.cityL[g.city], timeRec)
+		}
+		if counted != 6 {
+			h.cityH[g.city]++
+		}
+		h.cityK[g.city] += size
 	}
 	if pageBool {
 		h.domP[domain]++
