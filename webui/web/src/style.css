@@ -48,8 +48,8 @@ h1, h2, h3 { margin: 0; letter-spacing: -0.01em; }
 /* ---- layout: classic left menu + reports ---- */
 .app { display: grid; grid-template-columns: 264px minmax(0, 1fr); min-height: 100vh; background: linear-gradient(to right, var(--side) 264px, var(--page) 264px); }
 .side { position: sticky; top: 0; height: 100vh; overflow-y: auto; background: var(--side); border-right: 1px solid var(--border); padding: 18px 14px 28px; scrollbar-width: thin; }
-.brand { display: flex; align-items: center; gap: 10px; font-weight: 700; font-size: 17px; padding: 2px 8px 16px; }
-.logo { width: 26px; height: 26px; border-radius: 8px; background: conic-gradient(from 200deg, var(--m-pages), var(--m-hits), var(--m-bandwidth), var(--m-visits), var(--m-unique), var(--m-pages)); box-shadow: inset 0 0 0 5px var(--side); }
+.brand { display: flex; color: inherit; text-decoration: none; align-items: center; gap: 10px; font-weight: 700; font-size: 17px; padding: 2px 8px 16px; }
+.logo { width: 28px; height: 28px; flex: none; }
 .field { display: grid; gap: 4px; font-size: 12px; color: var(--muted); padding: 0 8px 14px; }
 .field.inline { display: flex; align-items: center; gap: 8px; padding: 0; white-space: nowrap; }
 .field select { width: 100%; }

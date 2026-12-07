@@ -186,7 +186,7 @@ function App() {
   return (
     <div className={`app ${open ? 'open' : ''}`}>
       <aside className="side">
-        <div className="brand"><span className="logo" aria-hidden="true" />AWStats</div>
+        <a className="brand" href="#summary" onClick={e => { e.preventDefault(); goto('summary'); }}><img className="logo" src={`${import.meta.env.BASE_URL}favicon.svg`} alt="" />AWStats</a>
         <label className="field"><span>{t('Statistics for')}</span>
           <select value={activeSite || ''} onChange={e => { update({ site: e.target.value }); store.set('site', e.target.value); }}>
             {siteNames.map(s => <option key={s}>{s}</option>)}
