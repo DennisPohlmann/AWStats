@@ -31,7 +31,7 @@ services:
     #   AWSTATS_WEBUI: "true"
     #   AWSTATS_API: "true"
     #   AWSTATS_API_DOCS: "true"     # /api and /api/openapi.json
-    #   AWSTATS_MCP: "true"          # MCP server at /mcp
+    #   AWSTATS_MCP: "true"          # MCP server at /mcp ("false" switches it off)
     #   AWSTATS_MCP_TOKEN: ""        # optional bearer token for /mcp
     # Least privilege: nothing in the container is written.
     read_only: true

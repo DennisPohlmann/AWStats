@@ -177,6 +177,25 @@ for all months, and IP addresses move: for old months the countries are
 mostly right, the cities often not. Hosts that were stored as DNS names keep
 the country of their top-level domain.
 
+## Upgrading to 11.0
+
+Version 11 keeps the data files, the configs, the container mounts and the
+data API of 10.x. Two things change:
+
+- **API reference at `/api`.** The Scalar page moved from `/api-docs` to
+  `/api` (`/api/` redirects there); `/api-docs` is gone. Update bookmarks
+  and reverse proxy rules that name `/api-docs`. The data stays under
+  `api/v1/` (and `api/`), `AWSTATS_API_DOCS=false` still switches the page
+  off.
+- **MCP server on by default.** `/mcp` now answers without setting
+  `AWSTATS_MCP`, behind the same reverse proxy and login as the interface and
+  without personal data (`AWSTATS_MCP_PERSONAL_DATA` stays `false`). Set
+  `AWSTATS_MCP=false` to keep it off as in 10.x.
+
+New and optional: every API endpoint takes `period` like the time picker,
+and `api/v1/<site>/report/<view>` returns each report as the interface shows
+it; see [webui/README.md](webui/README.md#api).
+
 ## Upgrading to 10.0
 
 Version 10 keeps the data files, the configs and the container mounts of
@@ -200,10 +219,7 @@ Version 10 keeps the data files, the configs and the container mounts of
 - **Audit log on stderr.** One JSON line per API and MCP request; set
   `AWSTATS_AUDIT_LOG=false` if you do not want it.
 
-The MCP server at `/mcp` is on by default, without personal data, behind the
-same reverse proxy and login as the interface; `AWSTATS_MCP=false` switches it
-off. IP geolocation is optional. See [webui/README.md](webui/README.md) and
-[IP geolocation](#ip-geolocation).
+IP geolocation is optional; see [IP geolocation](#ip-geolocation).
 
 ## Documentation
 
