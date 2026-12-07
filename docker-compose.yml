@@ -33,6 +33,10 @@ services:
     #   AWSTATS_API_DOCS: "true"     # /api-docs and /api/openapi.json
     #   AWSTATS_MCP: "false"         # MCP server at /mcp
     #   AWSTATS_MCP_TOKEN: ""        # optional bearer token for /mcp
+    # Least privilege: nothing in the container is written.
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
     restart: unless-stopped
 
   updater:
