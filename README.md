@@ -28,9 +28,14 @@ and forecasts, for several sites and on the phone.
 - Configs of `awstats.pl` keep working (`awstats.<site>.conf`, `Include`, `__ENV__`)
 - Logs as plain files, `.gz` files or the output of a command (`LogFile="cmd |"`)
 - Reverse DNS lookup (`DNSLookup=1`)
+- Time zones like the `timezone` plugin of `awstats.pl`: with `LoadPlugin="timezone"`
+  the log times are moved from the offset in the log (GMT if the log has none) to the
+  local zone, with `LoadPlugin="timezone Europe/Berlin"` or `"timezone +2"` to that zone.
+  Without it the times are counted as they are logged.
 
 Not supported (any more): `LogFormat` 2, 3 and 5, mail and ftp logs
-(`LogType` M and F), plugins (`LoadPlugin`; the GeoIP lookup is built in), `ExtraSection`s, and the HTML/CGI reports of
+(`LogType` M and F), plugins (`LoadPlugin`) other than `timezone` (the GeoIP lookup is built in, and the web
+interface decodes search keys like `decodeutfkeys`), `ExtraSection`s, and the HTML/CGI reports of
 `awstats.pl` (the web interface replaces them).
 
 ### Web interface
