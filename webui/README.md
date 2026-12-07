@@ -12,19 +12,35 @@ web server logs ──► awstats -config=<site> (cron)        ──► data fi
 
 ## Features
 
-- **Overview:** key figures, then visits, pages, hits and bandwidth per day (zoomable), per month, per weekday and per hour, plus visit duration.
-- **Visitors & IPs:** search across all hosts and IPs of the period. A click shows the monthly values from AWStats and every single request from the raw logs, rotated `.gz` files included.
-- **Pages:** top pages with entries and exits, file types, downloads.
-- **Origin:** origin types, search engines, referring pages, search phrases and keywords.
-- **Technology:** browsers (by family, table with versions), operating systems, countries/domains, screen sizes.
-- **Robots** and **Errors:** HTTP codes and the URLs that returned 404, 400 and 403.
+The interface has every report of the classic AWStats page, in the same
+order and under the same menu on the left, with a fresh design:
+
+- **Summary:** reported period, first and last visit, unique visitors, visits, pages, hits and bandwidth with the per-visit ratios, and the "not viewed" traffic (robots, worms, special status codes).
+- **When:** monthly history (always the whole year), days of month, days of week and hours, each as chart and table.
+- **Who:** countries with flags and a world map shaded by visitors (full list; regions and cities when the data files have them from the GeoIP plugins of `awstats.pl`), hosts (full list, last visit, unresolved IP addresses), authenticated users, robots/spiders, and worms and mail senders/receivers when the data has them.
+- **Navigation:** visits duration, request size and request time (when recorded), file types, downloads, pages-URL (full list, entry, exit), operating systems and browsers grouped into families with icons (versions, unknown user agents), screen sizes.
+- **Referrers:** origin with the top referring search engines and sites, search keyphrases and keywords (each with its full list).
+- **Others:** web compression, miscellaneous, HTTP status codes and the pages behind 404 (and 400/403 when they occur), clusters.
+- **Hosts in detail:** a click on a host shows its monthly values from AWStats and every single request from the raw logs, rotated `.gz` files included.
 - **Forecast:** Holt-Winters with trend and weekly pattern, 14, 30 or 90 days ahead, with a 95 % band.
-- Periods: current month, last 3 or 12 months, all time, single years and months. Light and dark mode, mobile layout.
+- Periods: current month, last 3 or 12 months, all time, single years and months. Every page and report has its own URL (`?view=…`, `#…`).
+- English and German (the browser language decides, the switch in the header overrides it), light and dark mode, phone layout.
 - Several sites: every config with data files shows up in the site selector.
 
-Labels (browsers, operating systems, robots, search engines, countries, HTTP
-codes) come from the AWStats tables in `cmd/awstats/lib.json`, exported to
-`server/labels.json` with `node tools/export-labels.js`.
+Labels (browsers, operating systems and their families, robots, search
+engines, countries, HTTP codes, file types) come from the AWStats tables in
+`cmd/awstats/lib.json`, exported to `server/labels.json` with
+`node tools/export-labels.js > server/labels.json`. Country names are
+translated by the browser (`Intl.DisplayNames`). The world map
+(`web/src/world.json`) is made from Natural Earth with
+`node tools/build-world-map.js > web/src/world.json`.
+
+### Translations
+
+The interface text is English in the code (`t('…')`); a translation is a
+file `web/src/locales/<lang>.json` that maps each English text to its own,
+registered in `web/src/i18n.js`. `npm test` fails when a translation misses a
+text or keeps one the interface no longer uses.
 
 ## Requirements
 

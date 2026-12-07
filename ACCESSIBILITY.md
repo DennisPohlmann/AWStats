@@ -13,15 +13,14 @@ contrast setting, and on small phone screens.
 - Charts never carry information alone: every chart has a table with the same
   values, and colors are not the only way to tell series apart.
 
-The interface has not had a formal accessibility audit. The classic
-`awstats.pl` HTML output is kept as it is and is not covered by these goals.
+The interface has not had a formal accessibility audit.
 
 ## Reporting a problem
 
 Accessibility problems are bugs. Please open a
 [bug report](https://github.com/DennisPohlmann/AWStats/issues/new?template=bug_report.yml) and tell us:
 
-- the page (tab) and the period you looked at;
+- the report or page and the period you looked at;
 - the browser, the operating system and the assistive technology you use
   (for example NVDA, VoiceOver or TalkBack), with versions;
 - what you expected and what happened.

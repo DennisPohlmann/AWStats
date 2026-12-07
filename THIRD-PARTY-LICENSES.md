@@ -29,6 +29,13 @@ pinned in `webui/package-lock.json`.
 | echarts | 6.1.0 | Apache-2.0 | https://github.com/apache/echarts |
 | zrender | 6.1.0 | BSD-3-Clause | https://github.com/ecomfe/zrender |
 | tslib | 2.3.0 | 0BSD | https://github.com/microsoft/tslib |
+| flag-icons (country flags) | 7.6.0 | MIT | https://github.com/lipis/flag-icons |
+| simple-icons (operating system and browser icons) | 16.40.0 | CC0-1.0 | https://github.com/simple-icons/simple-icons |
+
+The brand icons are trademarks of their owners and are used only to name the
+operating system or browser. The world map (`webui/web/src/world.json`) is
+derived from [Natural Earth](https://www.naturalearthdata.com/) 1:110m
+countries, which is in the public domain.
 
 The Node.js server in `webui/server/` has no npm dependencies. Build-only
 tools (Vite and its plugins) are not shipped.

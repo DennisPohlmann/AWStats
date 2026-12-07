@@ -33,7 +33,8 @@ Not supported (any more): `LogFormat` 2, 3 and 5, mail and ftp logs
 ### Web interface
 
 - Reads the data files directly (also those of `awstats.pl`): all existing history works, no extra database.
-- Overview, visitors and IPs, pages, origin, technology, robots, errors and a forecast.
+- Every report of the classic AWStats page in its menu structure (When, Who, Navigation, Referrers, Others) with the full lists behind it, plus a forecast.
+- Country flags, a world map of the countries, operating system and browser icons; English and German.
 - IP search across the raw logs, rotated `.gz` files included.
 - Several sites, light and dark mode, phone layout.
 - Runs as a container (`ghcr.io/dennispohlmann/awstats`) or with Node.js behind a reverse proxy.
