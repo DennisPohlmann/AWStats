@@ -4,6 +4,6 @@
 <g fill="none" stroke="#fff" stroke-opacity=".35" stroke-width="2.5">
 <circle cx="32" cy="34" r="20"/><ellipse cx="32" cy="34" rx="8" ry="20"/><path d="M12 34h40M15 24h34M15 44h34"/>
 </g>
-<path d="M10 46 21 33l9 8 11-14 7 5 7-11" fill="none" stroke="#fff" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/>
-<path d="M58 10 57 25 45 16z" fill="#fff"/>
+<path d="M12 46 23 34l8 7 13-13" fill="none" stroke="#fff" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M52 18 49.2 32.2 37.8 20.8z" fill="#fff" stroke="#fff" stroke-width="2" stroke-linejoin="round"/>
 </svg>
