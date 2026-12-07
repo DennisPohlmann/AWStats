@@ -96,7 +96,7 @@ main.solo { margin: 40px auto; }
 .langmenu svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
 .langmenu ul { position: absolute; inset-inline-end: 0; top: calc(100% + 6px); z-index: 50; list-style: none; margin: 0; padding: 4px; min-width: 190px;
   max-height: min(70vh, 560px); overflow-y: auto; background: var(--surface); border: 1px solid var(--border); border-radius: 10px; box-shadow: 0 8px 28px rgba(0,0,0,.16); }
-.langmenu li button { display: block; width: 100%; text-align: start; unicode-bidi: plaintext; border: 0; background: none; padding: 6px 10px; border-radius: 7px; cursor: pointer; }
+.langmenu li button { display: block; width: 100%; text-align: start; border: 0; background: none; padding: 6px 10px; border-radius: 7px; cursor: pointer; }
 .langmenu li button:hover { background: var(--surface-2); }
 .langmenu li button[aria-checked=true] { background: var(--accent-soft); color: var(--accent); font-weight: 600; }
 
