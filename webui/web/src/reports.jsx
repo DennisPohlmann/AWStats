@@ -11,7 +11,6 @@ export const rowsOf = s => (Array.isArray(s) ? s : s?.rows || []);
 export const totalOf = s => (Array.isArray(s) ? s.length : s?.total || 0);
 const sumOf = (s, k) => s?.sum?.[k] ?? rowsOf(s).reduce((a, r) => a + (r[k] || 0), 0);
 const has = s => rowsOf(s).length > 0;
-export const decode = v => { try { return decodeURIComponent(String(v).replace(/\+/g, ' ')); } catch { return String(v); } };
 
 // "Others" row: what the section holds beyond the rows shown.
 function othersRow(s, shown, keys) {
@@ -408,7 +407,7 @@ export function Origin({ d, go }) {
 }
 
 export const phraseCols = (s, key, label) => [
-  nameCol(label, r => decode(r[key]), key, r => decode(r[key])), metric('count', t('Search')), share('count', sumOf(s, 'count')),
+  nameCol(label, r => r[key], key), metric('count', t('Search')), share('count', sumOf(s, 'count')),
 ];
 export function Search({ d, go }) {
   const s = d.sections;

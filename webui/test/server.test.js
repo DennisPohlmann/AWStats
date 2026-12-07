@@ -219,3 +219,12 @@ test('HTTP: OpenAPI document, API docs page, read-only methods', async () => {
     assert.strictEqual((await fetch(base + '/mcp', { method: 'POST', body: '{}' })).status, 400); // MCP is on by default: answers, here with a bad request
   } finally { server.close(); }
 });
+
+test('search keys are decoded like the decodeutfkeys plugin', () => {
+  const { decodeKey } = require('../server/datafile.js');
+  assert.strictEqual(decodeKey('k%C3%A4se+br%C3%B6tchen'), 'käse brötchen');
+  assert.strictEqual(decodeKey('\\xC3\\xA4rger;mit'), 'ärger mit');
+  assert.strictEqual(decodeKey('m%FCnchen'), 'münchen'); // Latin-1
+  assert.strictEqual(decodeKey('c%2B%2B+100%25'), 'c++ 100%');
+  assert.strictEqual(decodeKey('%E4%B8%AD%E6%96%87'), '中文');
+});

@@ -40,6 +40,16 @@ const SIDER_ERR = ['url', 'hits', 'referrer']; // SIDER_404, SIDER_400, SIDER_40
 const GEO = ['id', 'pages', 'hits', 'bandwidth', 'lastVisit'];
 const isGeo = name => /^PLUGIN_geoip\w*_(city|region)/.test(name);
 
+// Search keys are stored URL-encoded. Shown like the decodeutfkeys plugin of awstats.pl does:
+// %NN and \xNN bytes as UTF-8 (as Latin-1 when they are not valid UTF-8), + and ; as spaces.
+const KEY_SECTIONS = new Set(['SEARCHWORDS', 'KEYWORDS']);
+const utf8 = new TextDecoder('utf-8', { fatal: true });
+function decodeKey(s) {
+  const bytes = Buffer.concat(String(s).replace(/[+;]/g, ' ').split(/(%[0-9a-f]{2}|\\x[0-9a-f]{2})/i)
+    .map((p, i) => (i % 2 ? Buffer.from([parseInt(p.slice(-2), 16)]) : Buffer.from(p))));
+  try { return utf8.decode(bytes); } catch { return bytes.toString('latin1'); }
+}
+
 const num = v => (v !== undefined && /^-?\d+(\.\d+)?$/.test(v) ? Number(v) : v);
 
 function parse(text) {
@@ -70,6 +80,7 @@ function parse(text) {
     if (!cols) { rows.push(f.map(num)); continue; }
     const r = {};
     cols.forEach((c, i) => { if (f[i] !== undefined) r[c] = i === 0 ? f[i] : num(f[i]); });
+    if (KEY_SECTIONS.has(name)) r[cols[0]] = decodeKey(r[cols[0]]);
     rows.push(r);
   }
   return out;
@@ -106,4 +117,4 @@ function load(dir, site, ym) {
   return data;
 }
 
-module.exports = { parse, listSites, load, fileFor };
+module.exports = { parse, listSites, load, fileFor, decodeKey };
