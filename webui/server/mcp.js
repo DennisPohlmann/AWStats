@@ -7,6 +7,7 @@ const crypto = require('crypto');
 const fs = require('fs');
 const readline = require('readline');
 const { flag, int, audit, principal } = require('./guard');
+const { report } = require('./reports');
 
 const MODERN = '2026-07-28';
 const KNOWN = [MODERN, '2025-11-25', '2025-06-18']; // not older: 2025-06-18 brought the MCP-Protocol-Version header
@@ -20,12 +21,15 @@ const META_CLIENT = 'io.modelcontextprotocol/clientInfo';
 const META_SERVER = 'io.modelcontextprotocol/serverInfo';
 const SERVER_INFO = { name: 'awstats', title: 'AWStats', version: process.env.AWSTATS_VERSION || 'dev' };
 const INSTRUCTIONS = 'Read-only web statistics from AWStats data files. Start with list_sites, then get_summary for '
-  + 'totals of a period and get_report for one report (countries, pages, browsers, referrers, days, ...). Periods are '
-  + 'months YYYYMM; without from/to the newest month is used. Bandwidth is in bytes, times are YYYYMMDDhhmmss.';
+  + 'totals of a period, list_views for the reports a period has and get_view for one report as the web interface shows it '
+  + '(countries, pages, browsers, referrers, days of week, ...); get_report reads a raw data file section. A period is '
+  + 'either period (cm current month, lm last month, 3m, 12m, cy current year, 3y, all, yYYYY, mYYYYMM, rYYYYMM-YYYYMM) '
+  + 'or from/to months YYYYMM; without either the newest month is used. Bandwidth is in bytes, times are YYYYMMDDhhmmss.';
 
 const site = { type: 'string', minLength: 1, maxLength: 255, description: 'Site name from list_sites' };
 const month = { type: 'string', pattern: '^\\d{6}$' };
 const period = {
+  period: { type: 'string', pattern: '^(cm|lm|3m|12m|cy|3y|all|y\\d{4}|m\\d{6}|r\\d{6}-\\d{6})$', description: 'Quick range instead of from/to: cm, lm, 3m, 12m, cy, 3y, all, yYYYY, mYYYYMM, rYYYYMM-YYYYMM' },
   from: { ...month, description: 'First month YYYYMM (default: to)' },
   to: { ...month, description: 'Last month YYYYMM (default: the newest month)' },
 };
@@ -43,7 +47,30 @@ const TOOLS = [
     'Totals of a period (visits, unique visitors for a single month, distinct hosts, first and last visit) and the '
     + 'monthly history (unique, visits, pages, hits, bandwidth) of the years the period touches.',
     { site, ...period }, ['site'],
-    async (api, a) => { const { general, history } = await api([a.site, 'summary'], qs({ from: a.from, to: a.to })); return { general, history }; }),
+    async (api, a) => { const { period: p, general, history } = await api([a.site, 'summary'], qs({ period: a.period, from: a.from, to: a.to })); return { period: p, general, history }; }),
+  tool('list_views', 'Reports of a period',
+    'The reports (views of the web interface) of a site with their row count for the period, e.g. daysofweek, hours, '
+    + 'countries, cities, os, browsers, sessions, filetypes, urls, referer, refererse, keyphrases, errors, errors404, misc.',
+    { site, ...period }, ['site'],
+    async (api, a) => {
+      const r = await api([a.site, 'reports'], qs({ period: a.period, from: a.from, to: a.to }));
+      return { ...r, reports: r.reports.filter(v => PERSONAL || !report(v.id).personal) };
+    }),
+  tool('get_view', 'One report as the web interface shows it',
+    'Rows of one report of the web interface over a period: labels resolved, OS and browsers grouped into families '
+    + '(osdetail, browserdetail for versions), days of week averaged, origins and visit durations in order; every row has '
+    + 'its share of the column sums in percent. Filterable, sortable and paged; list_views names the reports.',
+    {
+      site, ...period,
+      view: { type: 'string', pattern: '^[a-z0-9]{1,32}$', description: 'Report id from list_views, e.g. browsers' },
+      query: { type: 'string', maxLength: 255, description: 'Keep rows where any value contains this text' },
+      sort: { type: 'string', pattern: '^[A-Za-z]+$', maxLength: 32, description: 'Numeric column to sort by, e.g. hits' },
+      offset: { type: 'integer', minimum: 0, maximum: 9999999 },
+      limit: { type: 'integer', minimum: 1, maximum: 200, description: 'Rows to return (default 25)' },
+    }, ['site', 'view'],
+    (api, a) => report(a.view)?.personal && !PERSONAL
+      ? Promise.reject(Object.assign(new Error(`report ${a.view} holds personal data and is switched off (AWSTATS_MCP_PERSONAL_DATA)`), { status: 403 }))
+      : api([a.site, 'report', a.view], qs({ period: a.period, from: a.from, to: a.to, q: a.query, sort: a.sort, offset: a.offset, limit: a.limit ?? 25 }))),
   tool('get_report', 'One report of a period',
     'Rows of one AWStats report section over a period, sorted by pages (or hits, count) descending, filterable and paged. '
     + 'Sections: DAY days, TIME hours, SESSION visit durations, VISITOR hosts, DOMAIN countries, LOGIN users, ROBOT robots, '
@@ -62,7 +89,7 @@ const TOOLS = [
     }, ['site', 'section'],
     (api, a) => PERSONAL_SECTIONS.has(a.section.toUpperCase()) && !PERSONAL
       ? Promise.reject(Object.assign(new Error(`section ${a.section} holds personal data and is switched off (AWSTATS_MCP_PERSONAL_DATA)`), { status: 403 }))
-      : api([a.site, 'list', a.section], qs({ from: a.from, to: a.to, q: a.query, only: a.only_ip && 'ip', sort: a.sort, offset: a.offset, limit: a.limit ?? 25 }))),
+      : api([a.site, 'list', a.section], qs({ period: a.period, from: a.from, to: a.to, q: a.query, only: a.only_ip && 'ip', sort: a.sort, offset: a.offset, limit: a.limit ?? 25 }))),
   tool('lookup_host', 'One host in detail',
     'Monthly values of one visitor host (IP address or name) and its newest 100 requests from the raw web server logs '
     + '(log.total counts all), when the logs are readable. Personal data: use it only for a specific host.',
@@ -73,11 +100,11 @@ const TOOLS = [
       return { ...r, log: { ...r.log, hits: hits.slice(-100), truncated: r.log.truncated || hits.length > 100 } }; // newest 100 requests
     }),
   tool('get_forecast', 'Daily forecast',
-    'Forecast of a daily metric from the whole history (Holt-Winters with trend and weekly pattern, 95 % band). '
-    + 'Needs at least 14 days of data.',
-    { site, metric: { type: 'string', enum: ['visits', 'pages', 'hits', 'bandwidth'], description: 'Default visits' }, days: { type: 'integer', minimum: 1, maximum: 365, description: 'Days ahead (default 30)' } },
+    'Forecast of a daily metric from the whole history, or from the period if one is given (Holt-Winters with trend and '
+    + 'weekly pattern, 95 % band). Needs at least 14 days of data.',
+    { site, ...period, metric: { type: 'string', enum: ['visits', 'pages', 'hits', 'bandwidth'], description: 'Default visits' }, days: { type: 'integer', minimum: 1, maximum: 365, description: 'Days ahead (default 30)' } },
     ['site'],
-    async (api, a) => { const r = await api([a.site, 'forecast'], qs({ metric: a.metric, days: a.days })); return { ...r, history: r.history.slice(-60) }; }),
+    async (api, a) => { const r = await api([a.site, 'forecast'], qs({ period: a.period, from: a.from, to: a.to, metric: a.metric, days: a.days })); return { ...r, history: r.history.slice(-60) }; }),
 ];
 // Hosts, user names and mail addresses are personal data: the AI provider would receive them.
 // They stay out unless AWSTATS_MCP_PERSONAL_DATA=true.

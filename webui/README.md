@@ -201,16 +201,38 @@ as the interface; under a path prefix it is at `/stats/api/v1/...`. Each
 endpoint takes only its own query parameters, each once and in its format;
 anything else gets 400.
 
+Every endpoint of a site takes a period like the time picker of the
+interface: `period=` `cm` (current month), `lm` (last month), `3m`, `12m`,
+`cy` (current year), `3y`, `all`, `y2026`, `m202610` or `r202601-202606`, or
+`from=` and `to=` months (`YYYYMM`), not both. Without one it is the newest
+month with data; the forecast and the host detail then use the whole
+history. Answers name the months they cover in `period`.
+
 | Endpoint | Returns |
 |---|---|
 | `GET api/v1/sites` | Sites and the months (`YYYYMM`) each has data for |
-| `GET api/v1/<site>/summary?from=&to=` | Totals, monthly history and every report of the period (lists cut to their top 100) |
-| `GET api/v1/<site>/list/<SECTION>?from=&to=&q=&only=ip&sort=&offset=&limit=` | One report in full, filtered and paged, e.g. `DOMAIN` (countries), `SIDER` (pages), `BROWSER` |
-| `GET api/v1/<site>/ip/<host>` | One host: its monthly values and its requests from the raw logs |
-| `GET api/v1/<site>/forecast?metric=&days=` | Daily forecast with a 95 % band |
+| `GET api/v1/<site>/summary?period=` | Totals, monthly history and every data file section of the period (lists cut to their top 100) |
+| `GET api/v1/<site>/reports?period=` | The reports of the interface for the period, with their row counts |
+| `GET api/v1/<site>/report/<view>?period=&q=&sort=&offset=&limit=` | One report as the interface shows it, with shares in percent, filtered, sorted and paged |
+| `GET api/v1/<site>/list/<SECTION>?period=&q=&only=ip&sort=&offset=&limit=` | One raw data file section in full, e.g. `DOMAIN`, `SIDER`, `BROWSER` |
+| `GET api/v1/<site>/ip/<host>?period=` | One host: its monthly values and its requests from the raw logs |
+| `GET api/v1/<site>/forecast?period=&metric=&days=` | Daily forecast with a 95 % band |
+
+The views of `report/<view>` are the ids of the interface (`?view=…`):
+`month`, `daysofmonth`, `daysofweek`, `hours`; `countries`, `regions`,
+`cities`, `visitors`, `lasthosts`, `unknownip`, `logins`, `lastlogins`,
+`robots`, `lastrobots`, `worms`, `emailsenders`, `emailreceivers`; `sessions`,
+`filesizes`, `requesttimes`, `filetypes`, `compression`, `downloads`, `urls`,
+`urlentry`, `urlexit`, `os`, `osdetail`, `unknownos`, `browsers`,
+`browserdetail`, `unknownbrowser`, `screensizes`; `referer`, `refererse`,
+`refererpages`, `keyphrases`, `keywords`; `misc`, `errors`, `errors404` (and
+`errorsNNN` for other codes), `clusters`. Operating systems and browsers come
+grouped into families like in the interface (`osdetail`, `browserdetail` for
+the versions), days of week as averages.
 
 ```sh
-curl -u admin 'https://stats.example.com/api/v1/example.com/list/DOMAIN?from=202609&to=202611&limit=10'
+curl -u admin 'https://stats.example.com/api/v1/example.com/report/browsers?period=3m'
+curl -u admin 'https://stats.example.com/api/v1/example.com/report/countries?period=y2026&limit=10'
 ```
 
 The full description is the OpenAPI 3.1 document at `api/openapi.json`
@@ -230,14 +252,17 @@ assistant query the statistics with read-only tools:
 |---|---|
 | `list_sites` | Sites and their months |
 | `get_summary` | Totals and monthly history of a period |
-| `get_report` | One report (countries, pages, browsers, referrers, days, hours, status codes, ...), sorted, filtered and paged |
+| `list_views` | The reports of the interface for a period |
+| `get_view` | One report as the interface shows it (countries, browsers, days of week, origins, status codes, ...), with shares, sorted, filtered and paged |
+| `get_report` | One raw data file section, sorted, filtered and paged |
 | `lookup_host` | One host: monthly values and its newest 100 requests from the raw logs (only with `AWSTATS_MCP_PERSONAL_DATA=true`) |
 | `get_forecast` | Daily forecast of visits, pages, hits or bandwidth |
 
+Every tool with a period takes `period` (as the API) or `from` and `to`.
 Every argument is checked (types, ranges, `YYYYMM`, section and host names)
 before a tool runs, and the tools only read. The assistant's provider receives
 every answer, so personal data stays out by default: `lookup_host` and the
-sections with hosts, user names and mail addresses only come with
+sections and views with hosts, user names and mail addresses only come with
 `AWSTATS_MCP_PERSONAL_DATA=true`. Results are capped at
 `AWSTATS_MCP_MAX_RESULT` bytes.
 

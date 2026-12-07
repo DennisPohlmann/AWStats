@@ -2,9 +2,9 @@
   "openapi": "3.1.1",
   "info": {
     "title": "AWStats API",
-    "version": "1.0.0",
+    "version": "1.1.0",
     "summary": "Read-only JSON API over AWStats data files.",
-    "description": "The API the web interface uses, documented for scripts and other tools. It only reads the data files (and, for the host detail, the raw logs); there is nothing to write.\n\nIt has no login of its own: authentication is the job of the reverse proxy in front of it (basic auth, OIDC, ...), which also terminates TLS. Publish it only that way, like the web interface.\n\nThe versioned base is `<base URL>/api/v1`; `<base URL>/api` answers the same and is what the web interface uses. Under a path prefix such as `/stats/` the sites are at `/stats/api/v1/sites`.\n\nPeriods are months in the form `YYYYMM`. Without `from` and `to` an endpoint uses the newest month of the site; with `to` only, `from` defaults to `to`.\n\nEvery endpoint takes only the query parameters listed for it, each at most once and in the format given; anything else is refused with 400.\n\nErrors are JSON `{\"error\": \"...\"}` with status 400 (bad or unknown parameter), 403 (`Host` header not allowed, see `AWSTATS_ALLOWED_HOSTS`), 404 (unknown site or endpoint, or the API is switched off), 405 (method other than GET or HEAD) or 429 (more than `AWSTATS_RATE_LIMIT` requests a minute from one user or address; `Retry-After` says when to try again). Responses carry `Cache-Control: no-store`.",
+    "description": "The API the web interface uses, documented for scripts and other tools. It only reads the data files (and, for the host detail, the raw logs); there is nothing to write.\n\nIt has no login of its own: authentication is the job of the reverse proxy in front of it (basic auth, OIDC, ...), which also terminates TLS. Publish it only that way, like the web interface.\n\nThe versioned base is `<base URL>/api/v1`; `<base URL>/api` answers the same and is what the web interface uses. Under a path prefix such as `/stats/` the sites are at `/stats/api/v1/sites`.\n\nEvery endpoint of a site takes a period, as the web interface's time picker: `period` (`cm` current month, `lm` last month, `3m`, `12m`, `cy` current year, `3y`, `all`, `yYYYY`, `mYYYYMM` or `rYYYYMM-YYYYMM`; quick ranges follow the server's calendar) or `from` and `to`, months in the form `YYYYMM`, not both. Without either an endpoint uses the newest month of the site (the forecast and the host detail the whole history); with `to` only, `from` defaults to `to`. Answers carry the months they cover as `period`.\n\n`/{site}/report/{view}` returns every report of the web interface as it shows it, under the interface's view ids (`?view=…`); `/{site}/reports` lists them.\n\nEvery endpoint takes only the query parameters listed for it, each at most once and in the format given; anything else is refused with 400.\n\nErrors are JSON `{\"error\": \"...\"}` with status 400 (bad or unknown parameter), 403 (`Host` header not allowed, see `AWSTATS_ALLOWED_HOSTS`), 404 (unknown site or endpoint, or the API is switched off), 405 (method other than GET or HEAD) or 429 (more than `AWSTATS_RATE_LIMIT` requests a minute from one user or address; `Retry-After` says when to try again). Responses carry `Cache-Control: no-store`.",
     "license": {
       "name": "GPL-3.0-or-later",
       "identifier": "GPL-3.0-or-later"
@@ -26,12 +26,16 @@
       "description": "Totals and report sections for a period"
     },
     {
+      "name": "Views",
+      "description": "Every report of the web interface, as it shows it"
+    },
+    {
       "name": "Hosts",
       "description": "One visitor host in detail"
     },
     {
       "name": "Forecast",
-      "description": "Daily forecast from the whole history"
+      "description": "Daily forecast from the whole history or a period"
     }
   ],
   "paths": {
@@ -89,6 +93,9 @@
             "$ref": "#/components/parameters/site"
           },
           {
+            "$ref": "#/components/parameters/period"
+          },
+          {
             "$ref": "#/components/parameters/from"
           },
           {
@@ -108,6 +115,9 @@
                     "history"
                   ],
                   "properties": {
+                    "period": {
+                      "$ref": "#/components/schemas/Period"
+                    },
                     "general": {
                       "$ref": "#/components/schemas/General"
                     },
@@ -151,6 +161,317 @@
         }
       }
     },
+    "/{site}/reports": {
+      "get": {
+        "tags": [
+          "Views"
+        ],
+        "operationId": "listViews",
+        "summary": "Reports of a period",
+        "description": "The reports of the web interface for a site and period: view id, title and row count. Status-code pages (`errorsNNN`) appear for the codes the data files have.",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/site"
+          },
+          {
+            "$ref": "#/components/parameters/period"
+          },
+          {
+            "$ref": "#/components/parameters/from"
+          },
+          {
+            "$ref": "#/components/parameters/to"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Reports",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "period",
+                    "reports"
+                  ],
+                  "properties": {
+                    "period": {
+                      "$ref": "#/components/schemas/Period"
+                    },
+                    "reports": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "required": [
+                          "id",
+                          "title",
+                          "rows"
+                        ],
+                        "properties": {
+                          "id": {
+                            "type": "string"
+                          },
+                          "title": {
+                            "type": "string"
+                          },
+                          "rows": {
+                            "type": "integer"
+                          }
+                        }
+                      }
+                    }
+                  }
+                },
+                "example": {
+                  "period": {
+                    "from": "202611",
+                    "to": "202611"
+                  },
+                  "reports": [
+                    {
+                      "id": "browsers",
+                      "title": "Browsers",
+                      "rows": 3
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "429": {
+            "$ref": "#/components/responses/TooManyRequests"
+          }
+        }
+      }
+    },
+    "/{site}/report/{view}": {
+      "get": {
+        "tags": [
+          "Views"
+        ],
+        "operationId": "getView",
+        "summary": "One report as the interface shows it",
+        "description": "One report of the web interface over a period, as the interface shows it: labels resolved, operating systems and browsers grouped into families (`osdetail` and `browserdetail` list the versions), days of week averaged, visit durations, request sizes, origins and days in their order, the rest sorted by pages (or hits, count, visits) unless `sort` says otherwise. Every row carries `percent`, its share of the column sums in `sum`; for `misc` the share of its own base `of`. Views: `month` monthly history, `daysofmonth`, `daysofweek`, `hours`; `countries`, `regions`, `cities`, `visitors` (hosts), `lasthosts`, `unknownip`, `logins`, `lastlogins`, `robots`, `lastrobots`, `worms`, `emailsenders`, `emailreceivers`; `sessions` visit duration, `filesizes`, `requesttimes`, `filetypes`, `compression`, `downloads`, `urls` pages, `urlentry`, `urlexit`, `os`, `osdetail`, `unknownos`, `browsers`, `browserdetail`, `unknownbrowser`, `screensizes`; `referer` origin, `refererse` search engines, `refererpages` referring sites, `keyphrases`, `keywords`; `misc`, `errors` HTTP status codes, `errors404` pages not found (`errorsNNN` for other codes), `clusters`.",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/site"
+          },
+          {
+            "name": "view",
+            "in": "path",
+            "required": true,
+            "description": "View id of the web interface",
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "enum": [
+                    "month",
+                    "daysofmonth",
+                    "daysofweek",
+                    "hours",
+                    "countries",
+                    "regions",
+                    "cities",
+                    "visitors",
+                    "lasthosts",
+                    "unknownip",
+                    "logins",
+                    "lastlogins",
+                    "robots",
+                    "lastrobots",
+                    "worms",
+                    "emailsenders",
+                    "emailreceivers",
+                    "sessions",
+                    "filesizes",
+                    "requesttimes",
+                    "filetypes",
+                    "compression",
+                    "downloads",
+                    "urls",
+                    "urlentry",
+                    "urlexit",
+                    "os",
+                    "osdetail",
+                    "unknownos",
+                    "browsers",
+                    "browserdetail",
+                    "unknownbrowser",
+                    "screensizes",
+                    "referer",
+                    "refererse",
+                    "refererpages",
+                    "keyphrases",
+                    "keywords",
+                    "misc",
+                    "errors",
+                    "clusters"
+                  ]
+                },
+                {
+                  "type": "string",
+                  "pattern": "^errors\\d{3}$"
+                }
+              ]
+            },
+            "example": "browsers"
+          },
+          {
+            "$ref": "#/components/parameters/period"
+          },
+          {
+            "$ref": "#/components/parameters/from"
+          },
+          {
+            "$ref": "#/components/parameters/to"
+          },
+          {
+            "name": "q",
+            "in": "query",
+            "description": "Keep only rows where any value contains this text (case-insensitive).",
+            "schema": {
+              "type": "string",
+              "maxLength": 255
+            }
+          },
+          {
+            "name": "sort",
+            "in": "query",
+            "description": "Numeric column to sort by, descending, e.g. `hits` or `bandwidth`. Default: pages, else hits, count or visits.",
+            "schema": {
+              "type": "string",
+              "pattern": "^[A-Za-z]{1,32}$"
+            }
+          },
+          {
+            "name": "offset",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 9999999,
+              "default": 0
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 1000,
+              "default": 50
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Report",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "period",
+                    "report",
+                    "title",
+                    "total",
+                    "sum",
+                    "rows"
+                  ],
+                  "properties": {
+                    "period": {
+                      "$ref": "#/components/schemas/Period"
+                    },
+                    "report": {
+                      "type": "string"
+                    },
+                    "title": {
+                      "type": "string"
+                    },
+                    "total": {
+                      "type": "integer",
+                      "description": "Rows of the whole (filtered) report"
+                    },
+                    "sum": {
+                      "type": "object",
+                      "additionalProperties": {
+                        "type": "number"
+                      },
+                      "description": "Sums of the metric columns (unique, visits, pages, hits, bandwidth, count) over the whole report"
+                    },
+                    "rows": {
+                      "type": "array",
+                      "items": {
+                        "allOf": [
+                          {
+                            "$ref": "#/components/schemas/Row"
+                          },
+                          {
+                            "type": "object",
+                            "properties": {
+                              "percent": {
+                                "type": "object",
+                                "additionalProperties": {
+                                  "type": "number"
+                                },
+                                "description": "Share of each column sum in percent"
+                              }
+                            }
+                          }
+                        ]
+                      }
+                    }
+                  }
+                },
+                "example": {
+                  "period": {
+                    "from": "202611",
+                    "to": "202611"
+                  },
+                  "report": "browsers",
+                  "title": "Browsers",
+                  "total": 3,
+                  "sum": {
+                    "pages": 1656,
+                    "hits": 5039
+                  },
+                  "rows": [
+                    {
+                      "id": "chrome",
+                      "label": "Google Chrome",
+                      "pages": 767,
+                      "hits": 2279,
+                      "members": 1,
+                      "percent": {
+                        "pages": 46.32,
+                        "hits": 45.23
+                      }
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "429": {
+            "$ref": "#/components/responses/TooManyRequests"
+          }
+        }
+      }
+    },
     "/{site}/list/{section}": {
       "get": {
         "tags": [
@@ -170,6 +491,9 @@
             "schema": {
               "$ref": "#/components/schemas/Section"
             }
+          },
+          {
+            "$ref": "#/components/parameters/period"
           },
           {
             "$ref": "#/components/parameters/from"
@@ -257,7 +581,7 @@
         ],
         "operationId": "getHost",
         "summary": "One host in detail",
-        "description": "The monthly values AWStats stored for a host (IP address or resolved name), and its requests from the raw logs, rotated `.gz` files included (newest 2,000). The log search needs the logs mounted and `LogFile` in the config, or `AWSTATS_LOG_FILES`; it reads the logs on every call. The result is personal data.",
+        "description": "The monthly values AWStats stored for a host (IP address or resolved name), and its requests from the raw logs, rotated `.gz` files included (newest 2,000). The log search needs the logs mounted and `LogFile` in the config, or `AWSTATS_LOG_FILES`; it reads the logs on every call. The result is personal data. With a period, `months` holds only the months of the period; the log search always covers the readable logs.",
         "parameters": [
           {
             "$ref": "#/components/parameters/site"
@@ -271,6 +595,15 @@
               "pattern": "^[\\w.:-]{1,255}$"
             },
             "example": "203.0.113.7"
+          },
+          {
+            "$ref": "#/components/parameters/period"
+          },
+          {
+            "$ref": "#/components/parameters/from"
+          },
+          {
+            "$ref": "#/components/parameters/to"
           }
         ],
         "responses": {
@@ -369,7 +702,7 @@
         ],
         "operationId": "getForecast",
         "summary": "Daily forecast",
-        "description": "Holt-Winters (trend and weekly pattern) over the daily values of the whole history, with a 95 % band. The last, possibly incomplete day is left out. Needs at least 14 days.",
+        "description": "Holt-Winters (trend and weekly pattern) over the daily values of the whole history, with a 95 % band. The last, possibly incomplete day is left out. Needs at least 14 days. The basis is the whole history, or the period if one is given.",
         "parameters": [
           {
             "$ref": "#/components/parameters/site"
@@ -398,6 +731,15 @@
               "maximum": 365,
               "default": 30
             }
+          },
+          {
+            "$ref": "#/components/parameters/period"
+          },
+          {
+            "$ref": "#/components/parameters/from"
+          },
+          {
+            "$ref": "#/components/parameters/to"
           }
         ],
         "responses": {
@@ -529,6 +871,16 @@
         "schema": {
           "$ref": "#/components/schemas/Month"
         }
+      },
+      "period": {
+        "name": "period",
+        "in": "query",
+        "description": "Period as the time picker of the web interface, instead of `from`/`to`: `cm` current month, `lm` last month, `3m` and `12m` (up to the current month), `cy` current year, `3y` (the current and the two years before), `all`, `yYYYY` one year, `mYYYYMM` one month, `rYYYYMM-YYYYMM` a range.",
+        "schema": {
+          "type": "string",
+          "pattern": "^(cm|lm|3m|12m|cy|3y|all|y\\d{4}|m\\d{6}|r\\d{6}-\\d{6})$"
+        },
+        "example": "3m"
       }
     },
     "responses": {
@@ -621,6 +973,9 @@
           "rows"
         ],
         "properties": {
+          "period": {
+            "$ref": "#/components/schemas/Period"
+          },
           "total": {
             "type": "integer",
             "description": "Rows in the whole (filtered) list"
@@ -748,6 +1103,22 @@
           },
           "raw": {
             "type": "string"
+          }
+        }
+      },
+      "Period": {
+        "type": "object",
+        "required": [
+          "from",
+          "to"
+        ],
+        "description": "The months the answer covers",
+        "properties": {
+          "from": {
+            "$ref": "#/components/schemas/Month"
+          },
+          "to": {
+            "$ref": "#/components/schemas/Month"
           }
         }
       }

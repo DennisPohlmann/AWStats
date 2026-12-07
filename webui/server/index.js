@@ -7,6 +7,7 @@ const { listSites, load } = require('./datafile');
 const { forecast } = require('./forecast');
 const { logFileFromConf, logFiles, searchIp } = require('./logsearch');
 const L = require('./labels.json');
+const { report, views } = require('./reports');
 const mcp = require('./mcp');
 const { flag, audit, principal, rateLimited, secure } = require('./guard');
 const OPENAPI = require('./openapi.json');
@@ -100,6 +101,7 @@ function aggregate(months) {
   return { general, sections };
 }
 
+const METRICS = ['unique', 'visits', 'pages', 'hits', 'bandwidth', 'count'];
 const SORT_COL = r => r.pages ?? r.hits ?? r.count ?? r.visits ?? 0;
 const UNSORTED = new Set(['DAY', 'TIME', 'SESSION', 'FILESIZE', 'REQUESTTIME', 'ORIGIN', 'MISC']);
 const TOP = 100;
@@ -116,19 +118,35 @@ function aggregateCached(site, months) {
   return agg;
 }
 
-function rangeMonths(site, q, sites) {
+// The months of a request: period (the interface's time picker: cm, lm, 3m, 12m, cy, 3y, all, yYYYY, mYYYYMM,
+// rYYYYMM-YYYYMM; quick ranges follow the server's calendar) or from/to; default the newest month with data.
+const shift = (m, k) => new Date(Date.UTC(+m.slice(0, 4), +m.slice(4, 6) - 1 + k, 1)).toISOString().slice(0, 7).replace('-', '');
+function range(site, q, sites, now = new Date()) {
   const all = sites[site];
-  const to = q.get('to') || all[all.length - 1];
-  const from = q.get('from') || to;
-  if (!/^\d{6}$/.test(from) || !/^\d{6}$/.test(to)) throw httpError(400, 'from/to must be YYYYMM');
-  return all.filter(ym => ym >= from && ym <= to).map(ym => ({ ym, data: load(DATA_DIR, site, ym) }));
+  const p = q.get('period');
+  if (!p) {
+    const to = q.get('to') || all[all.length - 1];
+    return { from: q.get('from') || to, to };
+  }
+  if (q.has('from') || q.has('to')) throw httpError(400, 'give period or from/to, not both');
+  const cm = `${now.getFullYear()}${String(now.getMonth() + 1).padStart(2, '0')}`, y = now.getFullYear();
+  const r = /^r(\d{6})-(\d{6})$/.exec(p);
+  if (r) { const [from, to] = [r[1], r[2]].sort(); return { from, to }; }
+  if (/^m\d{6}$/.test(p)) return { from: p.slice(1), to: p.slice(1) };
+  if (/^y\d{4}$/.test(p)) return { from: `${p.slice(1)}01`, to: `${p.slice(1)}12` };
+  return {
+    cm: { from: cm, to: cm }, lm: { from: shift(cm, -1), to: shift(cm, -1) }, '3m': { from: shift(cm, -2), to: cm }, '12m': { from: shift(cm, -11), to: cm },
+    cy: { from: `${y}01`, to: `${y}12` }, '3y': { from: `${y - 2}01`, to: `${y}12` }, all: { from: all[0], to: all[all.length - 1] },
+  }[p];
+}
+
+function rangeMonths(site, { from, to }, sites) {
+  return sites[site].filter(ym => ym >= from && ym <= to).map(ym => ({ ym, data: load(DATA_DIR, site, ym) }));
 }
 
 // Monthly history as AWStats shows it: every month of the years the range touches.
-function history(site, q, sites) {
+function history(site, { from, to }, sites) {
   const all = sites[site];
-  const to = q.get('to') || all[all.length - 1];
-  const from = q.get('from') || to;
   const years = new Set();
   for (let y = +from.slice(0, 4); y <= +to.slice(0, 4); y++) years.add(String(y));
   return all.filter(ym => years.has(ym.slice(0, 4))).map(ym => {
@@ -148,10 +166,13 @@ const PARAMS = {
   sort: [/^[A-Za-z]{1,32}$/, 'bad sort column'], offset: [/^\d{1,7}$/, 'offset must be 0 to 9999999'],
   limit: [/^(1000|[1-9]\d{0,2})$/, 'limit must be 1 to 1000'], days: [/^(36[0-5]|3[0-5]\d|[12]\d\d|[1-9]\d?)$/, 'days must be 1 to 365'],
   metric: [/^(visits|pages|hits|bandwidth)$/, 'bad metric'],
+  period: [/^(cm|lm|3m|12m|cy|3y|all|y\d{4}|m\d{6}|r\d{6}-\d{6})$/, 'period must be cm, lm, 3m, 12m, cy, 3y, all, yYYYY, mYYYYMM or rYYYYMM-YYYYMM'],
 };
+const RANGE = ['period', 'from', 'to'];
 const ENDPOINTS = { // action: [path segments, query parameters]
-  sites: [1, []], summary: [2, ['from', 'to']], list: [3, ['from', 'to', 'q', 'only', 'sort', 'offset', 'limit']],
-  forecast: [2, ['metric', 'days']], ip: [3, []],
+  sites: [1, []], summary: [2, RANGE], list: [3, [...RANGE, 'q', 'only', 'sort', 'offset', 'limit']],
+  report: [3, [...RANGE, 'q', 'sort', 'offset', 'limit']], reports: [2, RANGE],
+  forecast: [2, [...RANGE, 'metric', 'days']], ip: [3, RANGE],
 };
 function checkRequest(parts, q) {
   const [segments, allowed] = ENDPOINTS[parts[0] === 'sites' ? 'sites' : parts[1]] || [];
@@ -170,9 +191,12 @@ async function api(parts, q) {
   const [site, action, arg] = parts;
   if (!Object.hasOwn(sites, site)) throw httpError(404, `unknown site ${site}`);
 
+  const period = range(site, q, sites);
+  const ranged = RANGE.some(k => q.has(k)); // forecast and host detail use the whole history unless a range is given
+  const inRange = ym => !ranged || (ym >= period.from && ym <= period.to);
   if (action === 'summary') {
     // Top lists only, so a busy site's 100k hosts do not end up in the browser at once.
-    const { general, sections } = aggregateCached(site, rangeMonths(site, q, sites));
+    const { general, sections } = aggregateCached(site, rangeMonths(site, period, sites));
     const out = {};
     for (const [name, rows] of Object.entries(sections)) {
       if (UNSORTED.has(name)) { out[name] = rows; continue; }
@@ -180,13 +204,13 @@ async function api(parts, q) {
       for (const r of rows) for (const [k, v] of Object.entries(r)) if (typeof v === 'number' && !MAX_KEYS.includes(k)) sum[k] = (sum[k] || 0) + v;
       out[name] = { total: rows.length, sum, rows: [...rows].sort((a, b) => SORT_COL(b) - SORT_COL(a)).slice(0, TOP) };
     }
-    return { general, sections: out, history: history(site, q, sites) };
+    return { period, general, sections: out, history: history(site, period, sites) };
   }
 
   if (action === 'list') {
     // Full, searchable, paged list of one section, e.g. /api/site/list/VISITOR?q=84.1&offset=0&limit=50
     if (!/^[A-Za-z_0-9]+$/.test(arg || '')) throw httpError(400, 'bad section');
-    const { sections } = aggregateCached(site, rangeMonths(site, q, sites));
+    const { sections } = aggregateCached(site, rangeMonths(site, period, sites));
     const needle = (q.get('q') || '').toLowerCase();
     const sort = q.get('sort');
     let rows = sections[arg] || [];
@@ -196,13 +220,36 @@ async function api(parts, q) {
     const offset = +q.get('offset') || 0, limit = +q.get('limit') || 50;
     const sum = {}; // column sums over the whole section, for percentages
     for (const r of sections[arg] || []) for (const [k, v] of Object.entries(r)) if (typeof v === 'number' && !MAX_KEYS.includes(k)) sum[k] = (sum[k] || 0) + v;
-    return { total: rows.length, sum, rows: rows.slice(offset, offset + limit) };
+    return { period, total: rows.length, sum, rows: rows.slice(offset, offset + limit) };
+  }
+
+  if (action === 'reports' || action === 'report') {
+    const agg = aggregateCached(site, rangeMonths(site, period, sites));
+    const ctx = { history: () => history(site, period, sites) };
+    if (action === 'reports') return { period, reports: views(agg.sections).map(id => ({ id, title: report(id).title, rows: report(id).rows(agg, ctx).length })) };
+    const def = report(arg);
+    if (!def) throw httpError(404, `unknown report ${arg}: see /api/v1/{site}/reports`);
+    let rows = def.rows(agg, ctx);
+    const sum = {}; // sums of the metric columns over all rows, and each row's share of them in percent
+    for (const r of rows) for (const k of METRICS) if (typeof r[k] === 'number') sum[k] = (sum[k] || 0) + r[k];
+    const needle = (q.get('q') || '').toLowerCase();
+    if (needle) rows = rows.filter(r => Object.values(r).some(v => String(v).toLowerCase().includes(needle)));
+    const sort = q.get('sort') || def.sort;
+    if (sort || !def.ordered) rows = [...rows].sort(sort ? (a, b) => (+b[sort] || 0) - (+a[sort] || 0) : (a, b) => SORT_COL(b) - SORT_COL(a));
+    const offset = +q.get('offset') || 0, limit = +q.get('limit') || 50, total = rows.length;
+    rows = rows.slice(offset, offset + limit).map(r => {
+      const percent = {};
+      for (const k of Object.keys(sum)) if (sum[k]) percent[k] = Math.round(((r[k] || 0) / sum[k]) * 10000) / 100;
+      if (arg === 'misc') percent.count = r.of ? Math.round((r.count / r.of) * 10000) / 100 : 0; // misc: share of its own base
+      return { ...r, percent };
+    });
+    return { period, report: arg, title: def.title, total, sum, rows };
   }
 
   if (action === 'forecast') {
     const metric = q.get('metric') || 'visits';
     const h = +q.get('days') || 30;
-    const days = aggregateCached(site, sites[site].map(ym => ({ ym, data: load(DATA_DIR, site, ym) }))).sections.DAY || [];
+    const days = aggregateCached(site, sites[site].filter(inRange).map(ym => ({ ym, data: load(DATA_DIR, site, ym) }))).sections.DAY || [];
     // Fill missing days with 0 and drop the last (possibly incomplete) day.
     const series = [];
     if (days.length) {
@@ -220,7 +267,7 @@ async function api(parts, q) {
   if (action === 'ip') {
     const ip = arg || '';
     if (!/^[\w.:-]{1,255}$/.test(ip)) throw httpError(400, 'bad ip/host');
-    const months = sites[site].map(ym => {
+    const months = sites[site].filter(inRange).map(ym => {
       const r = (load(DATA_DIR, site, ym).sections.VISITOR || []).find(v => v.host === ip);
       return r && { month: ym, ...r };
     }).filter(Boolean);

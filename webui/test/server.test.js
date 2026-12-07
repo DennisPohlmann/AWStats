@@ -117,6 +117,47 @@ test('list filters unresolved IP addresses and sends column sums', async () => {
   assert.strictEqual(all.sum.pages, all.rows.reduce((a, r) => a + r.pages, 0));
 });
 
+test('period: the ranges of the time picker on every endpoint', async () => {
+  const all = (await api(['sites'], q(''))).apache;
+  const d = new Date(), cm = `${d.getFullYear()}${String(d.getMonth() + 1).padStart(2, '0')}`;
+  for (const [p, from, to] of [['all', all[0], all.at(-1)], ['m202610', '202610', '202610'], ['y2026', '202601', '202612'],
+    ['r202611-202609', '202609', '202611'], ['cm', cm, cm], ['cy', `${cm.slice(0, 4)}01`, `${cm.slice(0, 4)}12`]]) {
+    assert.deepStrictEqual((await api(['apache', 'summary'], q(`period=${p}`))).period, { from, to }, p);
+  }
+  const sum = await api(['apache', 'summary'], q('period=all'));
+  assert.strictEqual(sum.general.TotalVisits, (await api(['apache', 'summary'], q(`from=${all[0]}&to=${all.at(-1)}`))).general.TotalVisits);
+  assert.deepStrictEqual((await api(['apache', 'list', 'DOMAIN'], q('period=m202610'))).period, { from: '202610', to: '202610' });
+  assert.ok((await api(['apache', 'forecast'], q('period=r202609-202611'))).history.every(h => h.date >= '20260901' && h.date < '20261201'));
+  for (const bad of ['period=lm&from=202610', 'period=x', 'period=m2026', 'period=all&period=cm']) {
+    await assert.rejects(api(['apache', 'summary'], q(bad)), e => e.status === 400, bad);
+  }
+});
+
+test('reports: every view of the interface, as the interface shows it', async () => {
+  const { reports } = await api(['apache', 'reports'], q('period=all'));
+  const ids = reports.map(r => r.id);
+  for (const v of ['daysofweek', 'hours', 'countries', 'os', 'browsers', 'sessions', 'referer', 'misc', 'errors404']) assert.ok(ids.includes(v), v);
+  for (const { id } of reports) assert.ok(Array.isArray((await api(['apache', 'report', id], q('period=all&limit=5'))).rows), id);
+  const wd = await api(['apache', 'report', 'daysofweek'], q('period=all'));
+  assert.deepStrictEqual(wd.rows.map(r => r.day), ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday']);
+  const days = (await api(['apache', 'report', 'daysofmonth'], q('period=all&limit=1000'))).rows;
+  assert.strictEqual(wd.rows.reduce((a, r) => a + r.days, 0), days.length);
+  const os = await api(['apache', 'report', 'os'], q('period=all'));
+  assert.strictEqual(os.rows.reduce((a, r) => a + r.pages, 0), os.sum.pages); // families keep every page
+  assert.ok(os.rows[0].pages >= os.rows.at(-1).pages && os.rows[0].percent.pages > 0);
+  assert.ok(Math.abs(os.rows.reduce((a, r) => a + r.percent.pages, 0) - 100) < 0.1);
+  const se = await api(['apache', 'report', 'sessions'], q('period=all'));
+  assert.strictEqual(se.rows[0].range, '0s-30s'); // in order, not by size
+  assert.strictEqual(se.sum.visits, (await api(['apache', 'summary'], q('period=all'))).general.TotalVisits); // the unknown rest included
+  const page = await api(['apache', 'report', 'urlentry'], q('period=all&limit=2&offset=1'));
+  assert.ok(page.rows.length === 2 && page.total > 2 && page.rows[0].entry >= page.rows[1].entry);
+  assert.ok((await api(['apache', 'report', 'browserdetail'], q('period=all&q=chrome'))).rows.every(r => /chrome/i.test(JSON.stringify(r))));
+  await assert.rejects(api(['apache', 'report', 'nope'], q('')), e => e.status === 404);
+  await assert.rejects(api(['apache', 'report', 'os'], q('only=ip')), e => e.status === 400);
+  const spec = require('../server/openapi.json').paths['/{site}/report/{view}'].get.parameters.find(x => x.name === 'view');
+  assert.deepStrictEqual(spec.schema.anyOf[0].enum, Object.keys(require('../server/reports.js').REPORTS)); // the API reference lists every view
+});
+
 test('HTTP: OpenAPI document, API docs page, read-only methods', async () => {
   const { server } = require('../server/index.js');
   await new Promise(r => server.listen(0, '127.0.0.1', r));

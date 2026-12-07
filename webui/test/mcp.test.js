@@ -29,7 +29,7 @@ test('legacy handshake: only allowed versions, then the agreed version', async (
   assert.deepStrictEqual(init.result.capabilities, { tools: {} });
   assert.strictEqual((await handle({ jsonrpc: '2.0', method: 'notifications/initialized' }, ctx)).out, null);
   const list = (await handle(rpc('tools/list', {}), ctx)).out;
-  assert.deepStrictEqual(list.result.tools.map(t => t.name), ['list_sites', 'get_summary', 'get_report', 'get_forecast']); // lookup_host: personal data, off
+  assert.deepStrictEqual(list.result.tools.map(t => t.name), ['list_sites', 'get_summary', 'list_views', 'get_view', 'get_report', 'get_forecast']); // lookup_host: personal data, off
   assert.ok(list.result.tools.every(t => t.annotations.readOnlyHint && t.inputSchema.type === 'object'));
   // HTTP is stateless: the version comes with every request in MCP-Protocol-Version
   assert.strictEqual((await handle(rpc('tools/list', {}), http(undefined))).http, 400);
@@ -66,6 +66,12 @@ test('tools return the API data; personal data stays out', async () => {
   assert.deepStrictEqual(JSON.parse(r.content[0].text), r.structuredContent);
   assert.match((await call('get_report', { site: 'apache', section: 'VISITOR' })).result.content[0].text, /personal data/);
   assert.strictEqual((await call('lookup_host', { site: 'apache', host: '1.2.3.4' })).error.code, -32602);
+  const views = (await call('list_views', { site: 'apache', period: 'all' })).result.structuredContent;
+  assert.ok(views.reports.some(v => v.id === 'browsers') && !views.reports.some(v => v.id === 'visitors'));
+  const v = (await call('get_view', { site: 'apache', view: 'daysofweek', period: 'all' })).result.structuredContent;
+  assert.strictEqual(v.rows.length, 7);
+  assert.match((await call('get_view', { site: 'apache', view: 'visitors' })).result.content[0].text, /personal data/);
+  assert.strictEqual((await call('get_summary', { site: 'apache', period: 'nope' })).result.isError, true);
 });
 
 test('arguments are checked', async () => {
