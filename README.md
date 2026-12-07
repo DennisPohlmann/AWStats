@@ -1,3 +1,5 @@
+<img src="webui/web/public/favicon.svg" alt="AWStats logo" width="96" height="96">
+
 # AWStats - Advanced Web Statistics
 
 AWStats is a log file analyzer for web servers. The updater `awstats`
@@ -175,6 +177,33 @@ for all months, and IP addresses move: for old months the countries are
 mostly right, the cities often not. Hosts that were stored as DNS names keep
 the country of their top-level domain.
 
+## Upgrading to 10.0
+
+Version 10 keeps the data files, the configs and the container mounts of
+9.x. What changes for scripts and setups around the web interface:
+
+- **Stricter API.** Every endpoint accepts only its own query parameters,
+  each once and in its documented format; unknown or repeated parameters get
+  400, extra path segments 404, methods other than GET and HEAD 405, and
+  `limit` must be at least 1. Check scripts against the OpenAPI document at
+  `/api-docs`. Prefer the versioned base `api/v1/`; `api/` answers the same.
+- **Rate limit.** `/api` and `/mcp` answer 429 after 300 requests a minute
+  per user. Raise it with `AWSTATS_RATE_LIMIT`, or set `0` to switch it off.
+- **No German labels in the API.** 9.x sent German texts for the origin of
+  visits and for unresolved IP addresses ("Unbekannt (nur IP)"). Now the
+  labels come in English from the AWStats tables (the raw key where there is
+  none, e.g. `ip`), and the interface translates them. Scripts that matched
+  the German texts must match the keys instead.
+- **No framing.** Pages are sent with `frame-ancestors 'none'` and
+  `X-Frame-Options`, so the interface can no longer be embedded in an
+  `<iframe>` of another page; link to it instead.
+- **Audit log on stderr.** One JSON line per API and MCP request; set
+  `AWSTATS_AUDIT_LOG=false` if you do not want it.
+
+The new parts (MCP server, API reference, IP geolocation) are off or
+optional by default; see [webui/README.md](webui/README.md) and
+[IP geolocation](#ip-geolocation).
+
 ## Documentation
 
 - [conf/awstats.model.conf](conf/awstats.model.conf): all config options, with comments
@@ -182,6 +211,7 @@ the country of their top-level domain.
 - [CHANGELOG.md](CHANGELOG.md): changes per release
 - [CONTRIBUTING.md](CONTRIBUTING.md): development, commits and releases
 - [SECURITY.md](SECURITY.md): reporting a vulnerability
+- [ACCESSIBILITY.md](ACCESSIBILITY.md): accessibility goals and reporting problems
 
 ## Files
 

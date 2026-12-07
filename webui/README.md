@@ -80,7 +80,8 @@ loopback, ready for a reverse proxy. `GET /healthz` answers `ok` while the
 data directory is readable.
 
 Images: `edge` follows `main`, releases are tagged `<version>`,
-`<major>.<minor>` and `latest`.
+`<major>.<minor>` and `latest`. Every week `edge` and the latest release are
+rebuilt, so they take in the Alpine security updates.
 
 ## Running it without a container
 

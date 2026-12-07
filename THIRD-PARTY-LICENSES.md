@@ -67,9 +67,11 @@ tools (Vite and its plugins) are not shipped.
 
 ## Container image
 
-The image is based on the official `node:26-alpine` image: Node.js (MIT and
-the licenses listed in its `LICENSE` file) on Alpine Linux, whose packages
-carry their own licenses (see `apk info -L` in the image). The SBOM attached
+The web interface image is based on the official `node:26-alpine` image:
+Node.js (MIT and the licenses listed in its `LICENSE` file) on Alpine Linux.
+The updater image is based on the official `alpine` image and adds only the
+`awstats` binary. Alpine's packages carry their own licenses (see
+`apk info -L` in the image). The SBOM attached
 to every release lists all packages of the image.
 
 ## Release and CI tooling
