@@ -938,6 +938,9 @@ func (u *updater) countHost(h *month, host, url, ua string, field []string, time
 				}
 				u.tmpOS[ua] = os
 			}
+			if os == "win10" && f.platformVersion >= 0 && windows11(field[f.platformVersion]) {
+				os = "win11"
+			}
 			h.osH[os]++
 			if pageBool {
 				h.osP[os]++
@@ -1135,4 +1138,14 @@ func (u *updater) countKeyphrase(h *month, se, ref string) {
 			}
 		}
 	}
+}
+
+// windows11 reports whether a Sec-CH-UA-Platform-Version value (as nginx logs it: "\x2215.0.0\x22")
+// is Windows 11, which sends "Windows NT 10.0" in its user agent like Windows 10.
+// Microsoft: platform version 13 and higher is Windows 11, 1 to 10 is Windows 10.
+func windows11(v string) bool {
+	v = strings.NewReplacer(`\x22`, "", `"`, "").Replace(v)
+	major, _, _ := strings.Cut(v, ".")
+	n, err := strconv.Atoi(major)
+	return err == nil && n >= 13
 }

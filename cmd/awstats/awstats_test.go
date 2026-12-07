@@ -248,3 +248,24 @@ func TestAllConfigs(t *testing.T) {
 		t.Error("allConfigs of an empty directory: no error")
 	}
 }
+
+// Windows 11 sends "Windows NT 10.0"; only the logged Sec-CH-UA-Platform-Version tells it apart.
+// The field is optional, so lines logged before it was added still parse.
+func TestPlatformVersion(t *testing.T) {
+	f, err := newLogFormat("%host %other %logname %time1 %methodurl %code %bytesd %refererquot %uaquot %platformversionquot", " ")
+	if err != nil {
+		t.Fatal(err)
+	}
+	base := `1.2.3.4 - - [07/Dec/2026:20:00:00 +0100] "GET / HTTP/2.0" 200 5 "-" "Mozilla/5.0 (Windows NT 10.0; Win64; x64)"`
+	for line, want := range map[string]bool{
+		base + ` "\x2215.0.0\x22"`: true, base + ` "\x2210.0.0\x22"`: false, base + ` "-"`: false, base: false,
+	} {
+		m := f.re.FindStringSubmatch(line)
+		if m == nil {
+			t.Fatalf("no match: %s", line)
+		}
+		if got := windows11(m[1:][f.platformVersion]); got != want {
+			t.Errorf("windows11 = %v, want %v: %s", got, want, line)
+		}
+	}
+}

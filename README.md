@@ -178,6 +178,33 @@ for all months, and IP addresses move: for old months the countries are
 mostly right, the cities often not. Hosts that were stored as DNS names keep
 the country of their top-level domain.
 
+## Windows 11
+
+Windows 11 sends `Windows NT 10.0` in its user agent like Windows 10, so the
+user agent alone counts it as Windows 10. Chromium browsers (Chrome, Edge,
+Opera ...) tell the difference in the client hint `Sec-CH-UA-Platform-Version`
+(13 and higher is Windows 11), but only over HTTPS and only after the site
+asked for it. To use it with nginx, ask for the hint, log it as the last field
+and add `%platformversionquot` to `LogFormat`:
+
+```nginx
+# http { ... }
+log_format awstats '$remote_addr - $remote_user [$time_local] "$request" $status $body_bytes_sent '
+                   '"$http_referer" "$http_user_agent" "$http_sec_ch_ua_platform_version"';
+# server { ... }
+add_header Accept-CH "Sec-CH-UA-Platform-Version" always;
+access_log /var/log/nginx/example.com.access.log awstats;
+```
+
+```
+LogFormat="%host %other %logname %time1 %methodurl %code %bytesd %refererquot %uaquot %platformversionquot"
+```
+
+The field is optional: lines logged before it was added still parse. Firefox
+and Safari do not send the hint, and Chromium sends it only on requests after
+it got `Accept-CH`, so the first request of a new visitor still counts as
+Windows 10. Months analyzed before stay as they are.
+
 ## Upgrading to 11.0
 
 Version 11 keeps the data files, the configs, the container mounts and the

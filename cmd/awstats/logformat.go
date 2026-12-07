@@ -14,11 +14,12 @@ type logFormat struct {
 	size, referer, agent, query, gzipin, gzipout, ratio int
 	ratioIsGzip                                         bool
 	cluster, rqtime, nfields                            int
+	platformVersion                                     int // Sec-CH-UA-Platform-Version, -1 = absent
 }
 
 func newLogFormat(format, sep string) (*logFormat, error) {
 	f := &logFormat{vh: -1, host: -1, hostr: -1, logname: -1, date: -1, method: -1, url: -1, code: -1,
-		size: -1, referer: -1, agent: -1, query: -1, gzipin: -1, gzipout: -1, ratio: -1, cluster: -1, rqtime: -1}
+		size: -1, referer: -1, agent: -1, query: -1, gzipin: -1, gzipout: -1, ratio: -1, cluster: -1, rqtime: -1, platformVersion: -1}
 	var pat string
 	switch format {
 	case "1", "6":
@@ -81,6 +82,12 @@ func (f *logFormat) personalized(format, sep string) (string, error) {
 	i := 0
 	next := func() int { i++; return i - 1 }
 	for _, t := range strings.Fields(s) {
+		if strings.HasSuffix(t, "%platformversionquot") {
+			// optional with its separator, so lines logged before the field was added still parse
+			f.platformVersion = next()
+			pat.WriteString(`(?:` + sep + `\"([^\"]*)\")?`)
+			continue
+		}
 		if pat.Len() > 0 {
 			pat.WriteString(sep)
 		}
