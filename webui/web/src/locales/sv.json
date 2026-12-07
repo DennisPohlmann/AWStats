@@ -199,5 +199,7 @@
   "No readable log files found (set LogFile in the AWStats config or AWSTATS_LOG_FILES)": "Inga läsbara loggfiler hittades (ange LogFile i AWStats-konfigurationen eller AWSTATS_LOG_FILES)",
   "All sites": "Alla webbplatser",
   "Site": "Webbplats",
-  "Exact value not available for more than one site": "Exakt värde är inte tillgängligt för mer än en webbplats"
+  "Exact value not available for more than one site": "Exakt värde är inte tillgängligt för mer än en webbplats",
+  "Zoom in": "Zooma in",
+  "Zoom out": "Zooma ut"
 }

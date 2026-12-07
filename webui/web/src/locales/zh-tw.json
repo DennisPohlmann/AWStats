@@ -199,5 +199,7 @@
   "No readable log files found (set LogFile in the AWStats config or AWSTATS_LOG_FILES)": "找不到可讀取的日誌檔（請在 AWStats 設定中設定 LogFile 或 AWSTATS_LOG_FILES）",
   "All sites": "所有網站",
   "Site": "網站",
-  "Exact value not available for more than one site": "多個網站時無法取得精確數值"
+  "Exact value not available for more than one site": "多個網站時無法取得精確數值",
+  "Zoom in": "放大",
+  "Zoom out": "縮小"
 }

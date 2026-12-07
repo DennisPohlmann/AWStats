@@ -22,17 +22,18 @@ export function css() {
   };
 }
 // On touch screens one-finger drags must scroll the page, so charts do not pan or zoom on drag there.
-const touch = typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches;
+export const touch = typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches;
 const esc = echarts.format.encodeHTML; // labels come from logs (URLs, referrers): never raw HTML
 
 // Right-to-left languages read charts from the right: mirror the x axis, y axis labels on the right.
 const mirror = o => (document.documentElement.dir !== 'rtl' || !o.xAxis ? o
   : { ...o, xAxis: { ...o.xAxis, inverse: !o.xAxis.inverse }, yAxis: { ...o.yAxis, position: 'right' } });
 
-export function EChart({ option, className = 'chart', onClick, label }) {
+export function EChart({ option, className = 'chart', onClick, label, chartRef }) {
   const el = useRef(null), chart = useRef(null);
   useEffect(() => {
     chart.current = echarts.init(el.current);
+    if (chartRef) chartRef.current = chart.current;
     const ro = new ResizeObserver(() => chart.current?.resize());
     ro.observe(el.current);
     return () => { ro.disconnect(); chart.current.dispose(); };
@@ -151,7 +152,7 @@ export function mapOption(c, { data, name, fmt = n }) {
       data,
     }],
   },
-  media: [{ query: { maxWidth: 520 }, option: { visualMap: { itemHeight: 60, itemWidth: 8 }, series: [{ zoom: 1 }] } }] };
+  media: [{ query: { maxWidth: 520 }, option: { visualMap: { itemHeight: 60, itemWidth: 8 } } }] };
 }
 
 // ---- tables -----------------------------------------------------------------------------------

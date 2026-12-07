@@ -199,5 +199,7 @@
   "No readable log files found (set LogFile in the AWStats config or AWSTATS_LOG_FILES)": "Aucun fichier journal lisible trouvé (définissez LogFile dans la configuration AWStats ou AWSTATS_LOG_FILES)",
   "All sites": "Tous les sites",
   "Site": "Site",
-  "Exact value not available for more than one site": "Valeur exacte non disponible pour plus d’un site"
+  "Exact value not available for more than one site": "Valeur exacte non disponible pour plus d’un site",
+  "Zoom in": "Zoom avant",
+  "Zoom out": "Zoom arrière"
 }

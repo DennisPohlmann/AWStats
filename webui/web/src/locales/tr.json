@@ -199,5 +199,7 @@
   "No readable log files found (set LogFile in the AWStats config or AWSTATS_LOG_FILES)": "Okunabilir günlük dosyası bulunamadı (AWStats yapılandırmasında LogFile'ı veya AWSTATS_LOG_FILES'ı ayarlayın)",
   "All sites": "Tüm siteler",
   "Site": "Site",
-  "Exact value not available for more than one site": "Birden fazla site için kesin değer mevcut değil"
+  "Exact value not available for more than one site": "Birden fazla site için kesin değer mevcut değil",
+  "Zoom in": "Yakınlaştır",
+  "Zoom out": "Uzaklaştır"
 }

@@ -199,5 +199,7 @@
   "No readable log files found (set LogFile in the AWStats config or AWSTATS_LOG_FILES)": "No se encontraron archivos de registro legibles (define LogFile en la configuración de AWStats o AWSTATS_LOG_FILES)",
   "All sites": "Todos los sitios",
   "Site": "Sitio",
-  "Exact value not available for more than one site": "El valor exacto no está disponible para más de un sitio"
+  "Exact value not available for more than one site": "El valor exacto no está disponible para más de un sitio",
+  "Zoom in": "Acercar",
+  "Zoom out": "Alejar"
 }

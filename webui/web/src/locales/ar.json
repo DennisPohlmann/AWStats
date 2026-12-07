@@ -199,5 +199,7 @@
   "No readable log files found (set LogFile in the AWStats config or AWSTATS_LOG_FILES)": "لم يتم العثور على ملفات سجل قابلة للقراءة (اضبط LogFile في إعدادات AWStats أو AWSTATS_LOG_FILES)",
   "All sites": "كل المواقع",
   "Site": "الموقع",
-  "Exact value not available for more than one site": "القيمة الدقيقة غير متاحة لأكثر من موقع واحد"
+  "Exact value not available for more than one site": "القيمة الدقيقة غير متاحة لأكثر من موقع واحد",
+  "Zoom in": "تكبير",
+  "Zoom out": "تصغير"
 }

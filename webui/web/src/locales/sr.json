@@ -199,5 +199,7 @@
   "No readable log files found (set LogFile in the AWStats config or AWSTATS_LOG_FILES)": "Нису пронађене читљиве лог датотеке (подесите LogFile у AWStats конфигурацији или AWSTATS_LOG_FILES)",
   "All sites": "Сви сајтови",
   "Site": "Сајт",
-  "Exact value not available for more than one site": "Тачна вредност није доступна за више од једног сајта"
+  "Exact value not available for more than one site": "Тачна вредност није доступна за више од једног сајта",
+  "Zoom in": "Увећај",
+  "Zoom out": "Умањи"
 }

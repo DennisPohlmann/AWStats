@@ -199,5 +199,7 @@
   "No readable log files found (set LogFile in the AWStats config or AWSTATS_LOG_FILES)": "読み取り可能なログファイルが見つかりません（AWStats 設定の LogFile または AWSTATS_LOG_FILES を設定してください）",
   "All sites": "すべてのサイト",
   "Site": "サイト",
-  "Exact value not available for more than one site": "複数のサイトでは正確な値を表示できません"
+  "Exact value not available for more than one site": "複数のサイトでは正確な値を表示できません",
+  "Zoom in": "拡大",
+  "Zoom out": "縮小"
 }
