@@ -149,6 +149,9 @@ export function Hours({ d, c }) {
 }
 
 // ---- Who ---------------------------------------------------------------------------------------
+// DB-IP's IP to City Lite (CC BY 4.0) asks for this link on every page that shows its results.
+export const DbIp = () => <p className="credit"><a href="https://db-ip.com" target="_blank" rel="noopener">IP Geolocation by DB-IP</a></p>;
+
 export const countryCols = (s, max) => [
   nameCol(t('Countries'), r => <span className="named"><Flag id={r.id} />{country(r.id, r.label)}</span>),
   { key: 'id', label: t('Code'), cls: 'code', render: r => (r._cls ? '' : r.id) },
@@ -166,6 +169,7 @@ export function Countries({ d, c, go }) {
       links={[{ label: t('Full list'), onClick: () => go('alldomains') }, ...geo.map(k => ({ label: /city/.test(k) ? t('Cities') : t('Regions'), onClick: () => go(/city/.test(k) ? 'cities' : 'regions') }))]}>
       <Suspense fallback={<div className="chart map" />}><WorldMap rows={rowsOf(s)} c={c} /></Suspense>
       <Table sortable={false} rows={top} keyFn={r => r.id} cols={countryCols(s, max)} foot={[othersRow(s, top, ['pages', 'hits', 'bandwidth'])].filter(Boolean)} />
+      {geo.length > 0 && <DbIp />}
     </Section>
   );
 }

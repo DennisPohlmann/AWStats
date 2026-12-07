@@ -1,9 +1,9 @@
 // The pages behind the "Full list", "Last visit", "Versions", "Unknown" … links of the classic menu.
 import { useEffect, useMemo, useState } from 'react';
-import { t, n, pct, bytes, date, ym } from './i18n.js';
+import { t, n, pct, bytes, date, ym, country } from './i18n.js';
 import { EChart, Table, MH, useApi, barOption, timeOption } from './ui.jsx';
-import { OsIcon, BrowserIcon } from './icons.jsx';
-import { countryCols, hostCols, loginCols, robotCols, downloadCols, pageCols, seCols, refCols, phraseCols, families } from './reports.jsx';
+import { Flag, OsIcon, BrowserIcon } from './icons.jsx';
+import { countryCols, hostCols, loginCols, robotCols, downloadCols, pageCols, seCols, refCols, phraseCols, families, DbIp } from './reports.jsx';
 
 const PAGE = 50;
 const when = v => (v ? date(v) : '');
@@ -34,13 +34,18 @@ export const LISTS = {
 };
 const agentCols = () => [{ key: 'id', label: t('User agent'), wrap: true, cls: 'mono', render: r => decodeURIComponent(String(r.id).replace(/%(?![0-9a-f]{2})/gi, '%25')) }, { key: 'lastVisit', label: t('Last visit'), fmt: when }];
 const errCols = () => [{ key: 'url', label: t('URL'), wrap: true, cls: 'url' }, { key: 'hits', label: <MH k="hits">{t('Hits')}</MH>, num: true, fmt: n }, { key: 'referrer', label: t('Last referrer'), wrap: true, cls: 'url' }];
+// Key of a GeoIP region or city: CC_City_Region (CC_Region for regions), names percent-encoded.
+const geoName = r => {
+  const [cc, ...names] = String(r.id).split('_').map(p => decodeURIComponent(p.replace(/%(?![0-9a-f]{2})/gi, '%25')));
+  return <span className="named"><Flag id={cc.toLowerCase()} />{names.join(', ') || cc}<span className="muted"> · {country(cc.toLowerCase(), cc)}</span></span>;
+};
 export function listFor(view, d) {
   const m = /^errors(\d{3})$/.exec(view);
   if (m) return { title: () => t('HTTP Status codes'), sub: () => (m[1] === '404' ? t('Pages not found') : t('Error Hits ({code})', { code: m[1] })), section: `SIDER_${m[1]}`, back: 'errors', cols: errCols };
   const l = LISTS[view];
   if (l?.geo) {
     const section = Object.keys(d?.sections || {}).find(k => new RegExp(`^PLUGIN_geoip\\w*_${l.geo}`).test(k));
-    return { ...l, section, cols: s => [{ key: 'id', label: l.title(), render: r => decodeURIComponent(String(r.id).replace(/%(?![0-9a-f]{2})/gi, '%25')).replace(/_/g, ' ') }, { key: 'pages', label: <MH k="pages">{t('Pages')}</MH>, num: true, fmt: n }, { key: 'hits', label: <MH k="hits">{t('Hits')}</MH>, num: true, fmt: n }, { key: '_p', label: t('Percent'), num: true, render: r => pct(r.hits, s.sum.hits) }, { key: 'bandwidth', label: <MH k="bandwidth">{t('Bandwidth')}</MH>, num: true, fmt: bytes }] };
+    return { ...l, section, cols: s => [{ key: 'id', label: l.title(), render: geoName }, { key: 'pages', label: <MH k="pages">{t('Pages')}</MH>, num: true, fmt: n }, { key: 'hits', label: <MH k="hits">{t('Hits')}</MH>, num: true, fmt: n }, { key: '_p', label: t('Percent'), num: true, render: r => pct(r.hits, s.sum.hits) }, { key: 'bandwidth', label: <MH k="bandwidth">{t('Bandwidth')}</MH>, num: true, fmt: bytes }] };
   }
   return l;
 }
@@ -83,6 +88,7 @@ export function FullList({ list, site, from, to, go }) {
           <button className="btn" disabled={offset + PAGE >= total} onClick={() => setOffset(o => o + PAGE)}>{t('Next')}</button>
         </div>
       )}
+      {list.geo && list.section && <DbIp />}
     </>
   );
 }
