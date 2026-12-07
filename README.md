@@ -1,4 +1,4 @@
-<img src="webui/web/public/favicon.svg" alt="AWStats logo" width="96" height="96">
+<p align="center"><img src="webui/web/public/favicon.svg" alt="AWStats logo" width="96" height="96"></p>
 
 # AWStats - Advanced Web Statistics
 
