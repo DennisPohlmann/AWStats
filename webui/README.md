@@ -27,7 +27,7 @@ order and under the same menu on the left, with a fresh design:
 - **Forecast:** Holt-Winters with trend and weekly pattern, 14, 30 or 90 days ahead, with a 95 % band.
 - Periods are picked like Grafana's time picker: first Month, Year or Time range, then a quick range (current month, last month, last 3 or 12 months; current year, last 3 years, all time), a single month or year, or any from–to range of months. Quick ranges follow the calendar, so a bookmarked "last 3 months" stays relative (`?period=3m`). Every page and report has its own URL (`?view=…`, `#…`).
 - 21 languages (the browser language decides, the language menu in the header overrides it; Arabic is laid out right to left, and browsers do not offer to machine-translate the page), light and dark mode, phone and tablet layout (menu as a drawer, tables that scroll sideways under a fixed first column, touch-sized controls).
-- Several sites: every config with data files shows up in the site selector.
+- Several sites: every config with data files shows up in the site selector, and with more than one site, "All sites" sums the reports of every site (see [All sites](#all-sites)).
 - **API:** the read-only JSON API behind the interface, described as OpenAPI 3.1 and browsable at `/api` (see [API](#api)).
 - **MCP server:** lets an AI assistant such as Claude query the statistics (see [MCP server](#mcp-server)); on by default, without personal data.
 
@@ -208,6 +208,8 @@ interface: `period=` `cm` (current month), `lm` (last month), `3m`, `12m`,
 month with data; the forecast and the host detail then use the whole
 history. Answers name the months they cover in `period`.
 
+The site `*` is all sites together (`api/v1/*/summary?period=3m`); see [All sites](#all-sites).
+
 | Endpoint | Returns |
 |---|---|
 | `GET api/v1/sites` | Sites and the months (`YYYYMM`) each has data for |
@@ -243,6 +245,23 @@ The page is part of the built interface and loads nothing from other servers
 switches both off, `AWSTATS_API=false` the whole API; the interface needs the
 API, so it goes off with it.
 
+## All sites
+
+"All sites" in the site selector, the site `*` in the API and the MCP tools,
+sums the reports of every site month by month: visits, pages, hits,
+bandwidth, countries, pages-URL, browsers and every other list add up, rows
+with the same key (the same country, browser, URL ...) become one row, and the
+period covers the months of all sites. AWStats stores the URLs of pages-URL
+as paths without the host name, so the same path on two sites (`/`) becomes
+one row.
+
+Unique visitors cannot be added up exactly, because a visitor of two sites
+counts once in each. The summary therefore shows the sum of the sites as an
+upper bound (`≤`), as it does for more than one month, and the monthly history
+shows the sum per month. The hosts report counts every host once over all
+sites (`DistinctHosts`). The host detail lists the site of every month, and its
+log search reads the logs of every site.
+
 ## MCP server
 
 The [Model Context Protocol](https://modelcontextprotocol.io) server lets an AI
@@ -258,7 +277,8 @@ assistant query the statistics with read-only tools:
 | `lookup_host` | One host: monthly values and its newest 100 requests from the raw logs (only with `AWSTATS_MCP_PERSONAL_DATA=true`) |
 | `get_forecast` | Daily forecast of visits, pages, hits or bandwidth |
 
-Every tool with a period takes `period` (as the API) or `from` and `to`.
+Every tool with a period takes `period` (as the API) or `from` and `to`, and
+`site` can be `*` for all sites together.
 Every argument is checked (types, ranges, `YYYYMM`, section and host names)
 before a tool runs, and the tools only read. The assistant's provider receives
 every answer, so personal data stays out by default: `lookup_host` and the

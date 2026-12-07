@@ -39,7 +39,7 @@ Not supported (any more): `LogFormat` 2, 3 and 5, mail and ftp logs
 - Every report of the classic AWStats page in its menu structure (When, Who, Navigation, Referrers, Others) with the full lists behind it, plus a forecast.
 - Country flags, a world map of the countries, operating system and browser icons; 21 languages, Arabic right to left.
 - IP search across the raw logs, rotated `.gz` files included.
-- Several sites, light and dark mode, phone and tablet layout.
+- Several sites, each on its own or all together, light and dark mode, phone and tablet layout.
 - A documented read-only JSON API (OpenAPI, browsable at `/api`) with every report of the interface for any period, and an MCP server, so scripts and AI assistants such as Claude can query the statistics; each can be switched off.
 - Runs as a container (`ghcr.io/dennispohlmann/awstats`) or with Node.js behind a reverse proxy.
 
