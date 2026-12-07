@@ -196,5 +196,8 @@
   "Codes shown here gave hits or traffic “not viewed” by visitors, so they are not included in other charts.": "Zde uvedené kódy vytvořily přístupy nebo provoz, který návštěvníci „neviděli“, proto nejsou zahrnuty v ostatních grafech.",
   "World map of visitors by country": "Mapa světa návštěvníků podle zemí",
   "At least 14 days of history are needed": "Je potřeba alespoň 14 dní historie",
-  "No readable log files found (set LogFile in the AWStats config or AWSTATS_LOG_FILES)": "Nebyly nalezeny žádné čitelné soubory logů (nastavte LogFile v konfiguraci AWStats nebo AWSTATS_LOG_FILES)"
+  "No readable log files found (set LogFile in the AWStats config or AWSTATS_LOG_FILES)": "Nebyly nalezeny žádné čitelné soubory logů (nastavte LogFile v konfiguraci AWStats nebo AWSTATS_LOG_FILES)",
+  "All sites": "Všechny weby",
+  "Site": "Web",
+  "Exact value not available for more than one site": "Přesná hodnota není pro více než jeden web k dispozici"
 }

@@ -233,8 +233,10 @@ function App() {
   const sites = useApi('api/sites');
   const siteNames = Object.keys(sites.data || {});
   const site = q.get('site') || store.get('site') || '';
-  const activeSite = siteNames.includes(site) ? site : siteNames[0];
-  const months = sites.data?.[activeSite] || [];
+  const ALL = '*'; // every site at once, summed by the server
+  const activeSite = siteNames.includes(site) || (site === ALL && siteNames.length > 1) ? site : siteNames[0];
+  const months = activeSite === ALL ? [...new Set(Object.values(sites.data).flat())].sort() : sites.data?.[activeSite] || [];
+  const siteLabel = activeSite === ALL ? t('All sites') : activeSite;
   const activePeriod = months.length ? resolvePeriod(q.get('period') || '', months, thisMonth()) : null;
   const { from, to } = activePeriod || {};
   const view = q.get('view') || '';
@@ -253,7 +255,7 @@ function App() {
   };
   // a shared link with #anchor scrolls there once the data is in
   useEffect(() => { if (d && !view && location.hash.length > 1) document.getElementById(location.hash.slice(1))?.scrollIntoView(); }, [!!d]);
-  useEffect(() => { document.title = activeSite ? `${t('Statistics for')} ${activeSite} · AWStats` : 'AWStats'; });
+  useEffect(() => { document.title = activeSite ? `${t('Statistics for')} ${siteLabel} · AWStats` : 'AWStats'; });
 
   // Escape closes the menu drawer on phones and tablets
   useEffect(() => {
@@ -288,6 +290,7 @@ function App() {
         <a className="brand" href="#summary" onClick={e => { e.preventDefault(); goto('summary'); }}><img className="logo" src={`${import.meta.env.BASE_URL}favicon.svg`} alt="" />AWStats</a>
         <label className="field"><span>{t('Statistics for')}</span>
           <select value={activeSite || ''} onChange={e => { update({ site: e.target.value }); store.set('site', e.target.value); }}>
+            {siteNames.length > 1 && <option value={ALL}>{t('All sites')}</option>}
             {siteNames.map(s => <option key={s}>{s}</option>)}
           </select>
         </label>
@@ -299,7 +302,7 @@ function App() {
         <header className="topbar">
           <button className="btn menu-btn" aria-label={t('Menu')} aria-expanded={open} onClick={() => setOpen(o => !o)}>☰</button>
           <div className="title">
-            <h1>{activeSite}</h1>
+            <h1>{siteLabel}</h1>
             {d && <span className="muted">{t('Last update')}: {date(d.general.LastUpdate)}</span>}
           </div>
           {activePeriod && <PeriodPicker months={months} period={activePeriod} set={id => update({ period: id })} />}

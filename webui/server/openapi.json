@@ -4,7 +4,7 @@
     "title": "AWStats API",
     "version": "1.1.0",
     "summary": "Read-only JSON API over AWStats data files.",
-    "description": "The API the web interface uses, documented for scripts and other tools. It only reads the data files (and, for the host detail, the raw logs); there is nothing to write.\n\nIt has no login of its own: authentication is the job of the reverse proxy in front of it (basic auth, OIDC, ...), which also terminates TLS. Publish it only that way, like the web interface.\n\nThe versioned base is `<base URL>/api/v1`; `<base URL>/api` answers the same and is what the web interface uses. Under a path prefix such as `/stats/` the sites are at `/stats/api/v1/sites`.\n\nEvery endpoint of a site takes a period, as the web interface's time picker: `period` (`cm` current month, `lm` last month, `3m`, `12m`, `cy` current year, `3y`, `all`, `yYYYY`, `mYYYYMM` or `rYYYYMM-YYYYMM`; quick ranges follow the server's calendar) or `from` and `to`, months in the form `YYYYMM`, not both. Without either an endpoint uses the newest month of the site (the forecast and the host detail the whole history); with `to` only, `from` defaults to `to`. Answers carry the months they cover as `period`.\n\n`/{site}/report/{view}` returns every report of the web interface as it shows it, under the interface's view ids (`?view=…`); `/{site}/reports` lists them.\n\nEvery endpoint takes only the query parameters listed for it, each at most once and in the format given; anything else is refused with 400.\n\nErrors are JSON `{\"error\": \"...\"}` with status 400 (bad or unknown parameter), 403 (`Host` header not allowed, see `AWSTATS_ALLOWED_HOSTS`), 404 (unknown site or endpoint, or the API is switched off), 405 (method other than GET or HEAD) or 429 (more than `AWSTATS_RATE_LIMIT` requests a minute from one user or address; `Retry-After` says when to try again). Responses carry `Cache-Control: no-store`.",
+    "description": "The API the web interface uses, documented for scripts and other tools. It only reads the data files (and, for the host detail, the raw logs); there is nothing to write.\n\nIt has no login of its own: authentication is the job of the reverse proxy in front of it (basic auth, OIDC, ...), which also terminates TLS. Publish it only that way, like the web interface.\n\nThe versioned base is `<base URL>/api/v1`; `<base URL>/api` answers the same and is what the web interface uses. Under a path prefix such as `/stats/` the sites are at `/stats/api/v1/sites`.\n\nEvery endpoint of a site takes a period, as the web interface's time picker: `period` (`cm` current month, `lm` last month, `3m`, `12m`, `cy` current year, `3y`, `all`, `yYYYY`, `mYYYYMM` or `rYYYYMM-YYYYMM`; quick ranges follow the server's calendar) or `from` and `to`, months in the form `YYYYMM`, not both. Without either an endpoint uses the newest month of the site (the forecast and the host detail the whole history); with `to` only, `from` defaults to `to`. Answers carry the months they cover as `period`.\n\nThe site `*` stands for all sites together (it is not listed by `/sites`): every report then sums the reports of all sites, and its months are those of every site. Unique visitors are exact only for a single month of a single site; for all sites `TotalUniqueSum` and the monthly `unique` of the history add up the sites, so a visitor of two sites counts twice. `DistinctHosts` counts each host once over all sites.\n\n`/{site}/report/{view}` returns every report of the web interface as it shows it, under the interface's view ids (`?view=…`); `/{site}/reports` lists them.\n\nEvery endpoint takes only the query parameters listed for it, each at most once and in the format given; anything else is refused with 400.\n\nErrors are JSON `{\"error\": \"...\"}` with status 400 (bad or unknown parameter), 403 (`Host` header not allowed, see `AWSTATS_ALLOWED_HOSTS`), 404 (unknown site or endpoint, or the API is switched off), 405 (method other than GET or HEAD) or 429 (more than `AWSTATS_RATE_LIMIT` requests a minute from one user or address; `Retry-After` says when to try again). Responses carry `Cache-Control: no-store`.",
     "license": {
       "name": "GPL-3.0-or-later",
       "identifier": "GPL-3.0-or-later"
@@ -634,6 +634,10 @@
                             "properties": {
                               "month": {
                                 "$ref": "#/components/schemas/Month"
+                              },
+                              "site": {
+                                "type": "string",
+                                "description": "For `*`: the site the month belongs to"
                               }
                             }
                           }
@@ -849,7 +853,7 @@
         "name": "site",
         "in": "path",
         "required": true,
-        "description": "Site name as listed by `/sites` (the config name)",
+        "description": "Site name as listed by `/sites` (the config name), or `*` for all sites together: every report then sums the sites month by month",
         "schema": {
           "type": "string",
           "maxLength": 255
@@ -1003,15 +1007,15 @@
           },
           "TotalUnique": {
             "type": "integer",
-            "description": "Unique visitors as AWStats counts them; only for a single month"
+            "description": "Unique visitors as AWStats counts them; only for a single month of a single site"
           },
           "TotalUniqueSum": {
             "type": "integer",
-            "description": "Sum of the monthly unique visitors (an upper bound for longer periods)"
+            "description": "Sum of the monthly unique visitors of every site (an upper bound for longer periods and for all sites)"
           },
           "DistinctHosts": {
             "type": "integer",
-            "description": "Distinct hosts over the whole period"
+            "description": "Distinct hosts over the whole period and, for `*`, all sites"
           },
           "MonthHostsKnown": {
             "type": "integer"
@@ -1022,6 +1026,10 @@
           "months": {
             "type": "integer",
             "description": "Months with data in the period"
+          },
+          "sites": {
+            "type": "integer",
+            "description": "Sites with data in the period: 1, or for `*` the number of sites summed"
           },
           "FirstTime": {
             "type": [

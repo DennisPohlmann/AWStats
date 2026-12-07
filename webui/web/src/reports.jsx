@@ -33,7 +33,7 @@ export function Summary({ d, periodLabel }) {
   const sum = k => time.reduce((a, r) => a + (r[k] || 0), 0);
   const v = { pages: sum('pages'), hits: sum('hits'), bandwidth: sum('bandwidth') };
   const nv = { pages: sum('nvPages'), hits: sum('nvHits'), bandwidth: sum('nvBandwidth') };
-  const single = g.months === 1;
+  const single = g.TotalUnique != null; // one month of one site
   const unique = single ? g.TotalUnique : g.TotalUniqueSum;
   const visits = g.TotalVisits;
   const tile = (k, label, value, per, nvValue) => (
@@ -52,7 +52,7 @@ export function Summary({ d, periodLabel }) {
         <div><dt>{t('Last visit')}</dt><dd>{date(g.LastTime)}</dd></div>
       </dl>
       <div className="tiles">
-        {tile('unique', t('Unique visitors'), single ? n(unique) : `≤ ${n(unique)}`, single ? '' : t('Exact value not available for more than one month'))}
+        {tile('unique', t('Unique visitors'), single ? n(unique) : `≤ ${n(unique)}`, single ? '' : g.sites > 1 ? t('Exact value not available for more than one site') : t('Exact value not available for more than one month'))}
         {tile('visits', t('Number of visits'), n(visits), unique ? t('{v} visits/visitor', { v: dec(visits / unique, 2) }) : '')}
         {tile('pages', t('Pages'), n(v.pages), visits ? t('{v} pages/visit', { v: dec(v.pages / visits, 2) }) : '', n(nv.pages))}
         {tile('hits', t('Hits'), n(v.hits), visits ? t('{v} hits/visit', { v: dec(v.hits / visits, 2) }) : '', n(nv.hits))}
@@ -188,7 +188,7 @@ export function Hosts({ d, go }) {
   return (
     <Section id="visitors" title={t('Hosts')}
       links={[{ label: t('Full list'), onClick: () => go('allhosts') }, { label: t('Last visit'), onClick: () => go('lasthosts') }, { label: t('Unresolved IP Address'), onClick: () => go('unknownip') }]}
-      sub={t('{known} known, {unknown} unknown (unresolved IP) · {unique} unique visitors', { known: n(g.MonthHostsKnown), unknown: n(g.MonthHostsUnknown), unique: n(g.months === 1 ? g.TotalUnique : g.DistinctHosts) })}>
+      sub={t('{known} known, {unknown} unknown (unresolved IP) · {unique} unique visitors', { known: n(g.MonthHostsKnown), unknown: n(g.MonthHostsUnknown), unique: n(g.TotalUnique ?? g.DistinctHosts) })}>
       <Table sortable={false} rows={top} keyFn={r => r.host} onRow={r => go('host', { host: r.host })} cols={hostCols(max)}
         foot={[othersRow(s, top, ['pages', 'hits', 'bandwidth'])].filter(Boolean)} />
     </Section>
@@ -450,7 +450,7 @@ const MISC = () => [
 export function Misc({ d }) {
   const by = Object.fromEntries(rowsOf(d.sections.MISC).map(r => [r.id, r.hits || 0]));
   const g = d.general;
-  const unique = g.months === 1 ? g.TotalUnique : g.TotalUniqueSum;
+  const unique = g.TotalUnique ?? g.TotalUniqueSum;
   const rows = MISC().map(([id, label, calc]) => {
     const total = calc === 'u' ? unique : by.TotalMisc || 0;
     return { id, label, value: calc === 'u' ? t('{a} / {b} visitors', { a: n(by[id] || 0), b: n(total) }) : '–', p: total ? pct(by[id] || 0, total) : '' };

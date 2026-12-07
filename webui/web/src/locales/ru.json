@@ -196,5 +196,8 @@
   "Codes shown here gave hits or traffic “not viewed” by visitors, so they are not included in other charts.": "Показанные здесь коды создали хиты или трафик, «не просмотренный» посетителями, поэтому они не учтены в других диаграммах.",
   "World map of visitors by country": "Карта мира: посетители по странам",
   "At least 14 days of history are needed": "Нужна история минимум за 14 дней",
-  "No readable log files found (set LogFile in the AWStats config or AWSTATS_LOG_FILES)": "Читаемые лог-файлы не найдены (задайте LogFile в конфигурации AWStats или AWSTATS_LOG_FILES)"
+  "No readable log files found (set LogFile in the AWStats config or AWSTATS_LOG_FILES)": "Читаемые лог-файлы не найдены (задайте LogFile в конфигурации AWStats или AWSTATS_LOG_FILES)",
+  "All sites": "Все сайты",
+  "Site": "Сайт",
+  "Exact value not available for more than one site": "Точное значение недоступно для нескольких сайтов"
 }

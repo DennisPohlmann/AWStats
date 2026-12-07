@@ -142,8 +142,8 @@ export function HostDetail({ site, host, c }) {
       {d.data && (
         <>
           <h3>{t('Monthly values (AWStats)')}</h3>
-          <Table rows={d.data.months} keyFn={r => r.month} initialSort={{ key: 'month', dir: -1 }} cols={[
-            { key: 'month', label: t('Month'), fmt: ym }, { key: 'pages', label: <MH k="pages">{t('Pages')}</MH>, num: true, fmt: n }, { key: 'hits', label: <MH k="hits">{t('Hits')}</MH>, num: true, fmt: n },
+          <Table rows={d.data.months} keyFn={r => r.month + (r.site || '')} initialSort={{ key: 'month', dir: -1 }} cols={[
+            { key: 'month', label: t('Month'), fmt: ym }, ...(site === '*' ? [{ key: 'site', label: t('Site') }] : []), { key: 'pages', label: <MH k="pages">{t('Pages')}</MH>, num: true, fmt: n }, { key: 'hits', label: <MH k="hits">{t('Hits')}</MH>, num: true, fmt: n },
             { key: 'bandwidth', label: <MH k="bandwidth">{t('Bandwidth')}</MH>, num: true, fmt: bytes }, { key: 'lastVisit', label: t('Last visit'), fmt: when }]} />
           <h3>{t('Requests in the logs')}</h3>
           {d.data.log.files.length > 0 && <p className="sub">{t('Log files: {files}', { files: d.data.log.files.join(', ') })}</p>}

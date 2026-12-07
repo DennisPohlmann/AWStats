@@ -196,5 +196,8 @@
   "Codes shown here gave hits or traffic “not viewed” by visitors, so they are not included in other charts.": "الرموز المعروضة هنا أنتجت طلبات أو حركة مرور «لم يشاهدها» الزوار، لذلك لا تُحتسب في المخططات الأخرى.",
   "World map of visitors by country": "خريطة العالم للزوار حسب البلد",
   "At least 14 days of history are needed": "يلزم سجل لمدة 14 يومًا على الأقل",
-  "No readable log files found (set LogFile in the AWStats config or AWSTATS_LOG_FILES)": "لم يتم العثور على ملفات سجل قابلة للقراءة (اضبط LogFile في إعدادات AWStats أو AWSTATS_LOG_FILES)"
+  "No readable log files found (set LogFile in the AWStats config or AWSTATS_LOG_FILES)": "لم يتم العثور على ملفات سجل قابلة للقراءة (اضبط LogFile في إعدادات AWStats أو AWSTATS_LOG_FILES)",
+  "All sites": "كل المواقع",
+  "Site": "الموقع",
+  "Exact value not available for more than one site": "القيمة الدقيقة غير متاحة لأكثر من موقع واحد"
 }

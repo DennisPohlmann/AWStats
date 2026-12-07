@@ -24,9 +24,10 @@ const INSTRUCTIONS = 'Read-only web statistics from AWStats data files. Start wi
   + 'totals of a period, list_views for the reports a period has and get_view for one report as the web interface shows it '
   + '(countries, pages, browsers, referrers, days of week, ...); get_report reads a raw data file section. A period is '
   + 'either period (cm current month, lm last month, 3m, 12m, cy current year, 3y, all, yYYYY, mYYYYMM, rYYYYMM-YYYYMM) '
-  + 'or from/to months YYYYMM; without either the newest month is used. Bandwidth is in bytes, times are YYYYMMDDhhmmss.';
+  + 'or from/to months YYYYMM; without either the newest month is used. The site * is all sites together: the reports '
+  + 'of every site summed. Bandwidth is in bytes, times are YYYYMMDDhhmmss.';
 
-const site = { type: 'string', minLength: 1, maxLength: 255, description: 'Site name from list_sites' };
+const site = { type: 'string', minLength: 1, maxLength: 255, description: 'Site name from list_sites, or * for all sites together' };
 const month = { type: 'string', pattern: '^\\d{6}$' };
 const period = {
   period: { type: 'string', pattern: '^(cm|lm|3m|12m|cy|3y|all|y\\d{4}|m\\d{6}|r\\d{6}-\\d{6})$', description: 'Quick range instead of from/to: cm, lm, 3m, 12m, cy, 3y, all, yYYYY, mYYYYMM, rYYYYMM-YYYYMM' },
@@ -44,7 +45,7 @@ const TOOLS = [
   tool('list_sites', 'List sites', 'Sites with statistics and the months (YYYYMM) each has data for.', {}, [],
     (api) => api(['sites'], qs({}))),
   tool('get_summary', 'Summary of a period',
-    'Totals of a period (visits, unique visitors for a single month, distinct hosts, first and last visit) and the '
+    'Totals of a period (visits, unique visitors for a single month of one site, distinct hosts, first and last visit) and the '
     + 'monthly history (unique, visits, pages, hits, bandwidth) of the years the period touches.',
     { site, ...period }, ['site'],
     async (api, a) => { const { period: p, general, history } = await api([a.site, 'summary'], qs({ period: a.period, from: a.from, to: a.to })); return { period: p, general, history }; }),

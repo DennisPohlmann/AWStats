@@ -26,6 +26,28 @@ test('range summary sums months and labels ids', async () => {
   assert.ok(r.sections.BROWSER.rows.some(b => b.group === 'Google Chrome'));
 });
 
+test('site * sums all sites', async () => {
+  const sum = async (site, p) => (await api([site, 'summary'], q(p)));
+  const [a, n, all] = await Promise.all(['apache', 'nginx', '*'].map(s => sum(s, 'period=all')));
+  assert.strictEqual(all.general.TotalVisits, a.general.TotalVisits + n.general.TotalVisits);
+  assert.strictEqual(all.general.sites, 2);
+  assert.strictEqual(all.general.months, new Set([...all.history.map(h => h.ym)]).size);
+  assert.strictEqual(all.sections.DAY.reduce((x, d) => x + d.visits, 0), all.general.TotalVisits);
+  assert.strictEqual(new Set(all.sections.DAY.map(d => d.date)).size, all.sections.DAY.length); // one row per day
+  assert.strictEqual(all.general.FirstTime, Math.min(a.general.FirstTime, n.general.FirstTime));
+  assert.strictEqual(all.general.LastTime, Math.max(a.general.LastTime, n.general.LastTime));
+  const oct = all.history.find(h => h.ym === '202610');
+  assert.strictEqual(oct.visits, a.history.find(h => h.ym === '202610').visits + n.history.find(h => h.ym === '202610').visits);
+  // unique visitors are exact only for one data file: a month of both sites has only the upper bound
+  assert.strictEqual((await sum('*', 'period=m202610')).general.TotalUnique, undefined);
+  assert.strictEqual((await sum('*', 'period=m202607')).general.TotalUnique, (await sum('apache', 'period=m202607')).general.TotalUnique);
+  const host = (await api(['nginx', 'list', 'VISITOR'], q(''))).rows[0].host;
+  const d = await api(['*', 'ip', host], q(''));
+  assert.ok(d.months.length > 0 && d.months.every(m => m.site === 'nginx'));
+  assert.ok((await api(['*', 'report', 'countries'], q('period=all'))).total > 0);
+  assert.ok((await api(['*', 'forecast'], q(''))).forecast);
+});
+
 test('host search and IP detail from logs incl. rotated .gz', async () => {
   const host = (await api(['nginx', 'list', 'VISITOR'], q(''))).rows[0].host;
   const l = await api(['nginx', 'list', 'VISITOR'], q(`q=${host}`));

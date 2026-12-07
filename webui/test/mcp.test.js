@@ -61,6 +61,7 @@ test('tools return the API data; personal data stays out', async () => {
   assert.ok(sites.apache.length > 1);
   const s = (await call('get_summary', { site: 'apache', from: sites.apache[0], to: sites.apache.at(-1) })).result.structuredContent;
   assert.ok(s.general.TotalVisits > 0 && s.history.length === sites.apache.length);
+  assert.strictEqual((await call('get_summary', { site: '*', period: 'all' })).result.structuredContent.general.sites, 2);
   const r = (await call('get_report', { site: 'apache', section: 'BROWSER', limit: 2 })).result;
   assert.strictEqual(r.structuredContent.rows.length, 2);
   assert.deepStrictEqual(JSON.parse(r.content[0].text), r.structuredContent);

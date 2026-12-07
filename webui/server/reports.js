@@ -89,7 +89,7 @@ const REPORTS = {
   keywords: R('Search keywords', S('KEYWORDS')),
   misc: R('Miscellaneous', a => {
     const by = Object.fromEntries(S('MISC')(a).map(r => [r.id, r.hits || 0]));
-    const unique = a.general.months === 1 ? a.general.TotalUnique : a.general.TotalUniqueSum;
+    const unique = a.general.TotalUnique ?? a.general.TotalUniqueSum;
     // favicon hits count against visitors, the browser features against the hits AWStats' JavaScript tracker counted
     return MISC.map(([id, label]) => ({ id, label, count: by[id] || 0, of: (id === 'AddToFavourites' ? unique : by.TotalMisc) || 0 }));
   }, { ordered: true }),

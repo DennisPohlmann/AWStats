@@ -62,8 +62,10 @@ const LABEL = {
 const MAX_KEYS = ['lastVisit'];
 const LATEST_KEYS = ['startLastVisit', 'lastPage', 'referrer'];
 
+// months: data files ({ ym, data }, oldest first), of one site or, for all sites, of several.
 function aggregate(months) {
-  const general = { TotalVisits: 0, TotalUniqueSum: 0, MonthHostsKnown: 0, MonthHostsUnknown: 0, months: months.length, FirstTime: null, LastTime: null, LastUpdate: null };
+  const general = { TotalVisits: 0, TotalUniqueSum: 0, MonthHostsKnown: 0, MonthHostsUnknown: 0, months: new Set(months.map(m => m.ym)).size, sites: new Set(months.map(m => m.site)).size, FirstTime: null, LastTime: null, LastUpdate: null };
+  const max = (a, b) => (b && (a == null || b > a) ? b : a), min = (a, b) => (b && (a == null || b < a) ? b : a);
   const sections = {};
   const index = {};
   for (const m of months) {
@@ -72,13 +74,13 @@ function aggregate(months) {
     general.TotalUniqueSum += g.TotalUnique || 0; // AWStats' year view shows this sum as an upper bound
     general.MonthHostsKnown += g.MonthHostsKnown || 0;
     general.MonthHostsUnknown += g.MonthHostsUnknown || 0;
-    general.FirstTime ??= g.FirstTime;
-    if (g.LastTime) general.LastTime = g.LastTime;
-    if (g.LastUpdate) general.LastUpdate = Array.isArray(g.LastUpdate) ? g.LastUpdate[0] : g.LastUpdate;
+    general.FirstTime = min(general.FirstTime, g.FirstTime);
+    general.LastTime = max(general.LastTime, g.LastTime);
+    general.LastUpdate = max(general.LastUpdate, Array.isArray(g.LastUpdate) ? g.LastUpdate[0] : g.LastUpdate);
+    // exact only for one data file: a visitor counts once per month and per site
     if (months.length === 1) general.TotalUnique = g.TotalUnique;
     for (const [name, rows] of Object.entries(m.data.sections)) {
       const out = (sections[name] ||= []);
-      if (name === 'DAY') { out.push(...rows); continue; }
       const idx = (index[name] ||= new Map());
       for (const r of rows) {
         if (Array.isArray(r)) { out.push(r); continue; } // unknown section layout
@@ -95,7 +97,7 @@ function aggregate(months) {
     }
   }
   if (sections.DAY) sections.DAY.sort((a, b) => a.date.localeCompare(b.date));
-  // Distinct hosts over the whole range (AWStats' own "unique visitors" is per month only).
+  // Distinct hosts over the whole range and all its sites (AWStats' own "unique visitors" is per month and site).
   general.DistinctHosts = sections.VISITOR ? sections.VISITOR.length : 0;
   for (const [name, fn] of Object.entries(LABEL)) for (const r of sections[name] || []) Object.assign(r, fn(Object.values(r)[0]));
   return { general, sections };
@@ -109,7 +111,7 @@ const TOP = 100;
 // Aggregates are cached per range and reused while no data file changed (load() returns the same objects).
 const aggCache = new Map();
 function aggregateCached(site, months) {
-  const key = site + '|' + months.map(m => m.ym).join(',');
+  const key = site + '|' + months.map(m => m.site + m.ym).join(',');
   const hit = aggCache.get(key);
   if (hit && hit.refs.length === months.length && hit.refs.every((r, i) => r === months[i].data)) return hit.agg;
   const agg = aggregate(months);
@@ -117,6 +119,14 @@ function aggregateCached(site, months) {
   aggCache.set(key, { refs: months.map(m => m.data), agg });
   return agg;
 }
+
+// The site "*" is every site at once: its reports sum those of all sites month by month.
+const ALL = '*';
+const siteNames = (site, sites) => (site === ALL ? Object.keys(sites).filter(s => s !== ALL) : [site]);
+// The data files of a site (all sites: of each) whose month passes keep, oldest month first.
+const dataFiles = (site, sites, keep = () => true) => siteNames(site, sites)
+  .flatMap(s => sites[s].filter(keep).map(ym => ({ ym, site: s, data: load(DATA_DIR, s, ym) })))
+  .sort((a, b) => a.ym.localeCompare(b.ym));
 
 // The months of a request: period (the interface's time picker: cm, lm, 3m, 12m, cy, 3y, all, yYYYY, mYYYYMM,
 // rYYYYMM-YYYYMM; quick ranges follow the server's calendar) or from/to; default the newest month with data.
@@ -140,20 +150,21 @@ function range(site, q, sites, now = new Date()) {
   }[p];
 }
 
-function rangeMonths(site, { from, to }, sites) {
-  return sites[site].filter(ym => ym >= from && ym <= to).map(ym => ({ ym, data: load(DATA_DIR, site, ym) }));
-}
+const rangeMonths = (site, { from, to }, sites) => dataFiles(site, sites, ym => ym >= from && ym <= to);
 
 // Monthly history as AWStats shows it: every month of the years the range touches.
+// All sites: the sum of the sites, so unique is an upper bound (a visitor of two sites counts twice).
 function history(site, { from, to }, sites) {
-  const all = sites[site];
   const years = new Set();
   for (let y = +from.slice(0, 4); y <= +to.slice(0, 4); y++) years.add(String(y));
-  return all.filter(ym => years.has(ym.slice(0, 4))).map(ym => {
-    const d = load(DATA_DIR, site, ym);
-    const sum = k => (d.sections.TIME || []).reduce((a, r) => a + (r[k] || 0), 0);
-    return { ym, unique: d.general.TotalUnique || 0, visits: d.general.TotalVisits || 0, pages: sum('pages'), hits: sum('hits'), bandwidth: sum('bandwidth') };
-  });
+  const out = new Map();
+  for (const { ym, data: d } of dataFiles(site, sites, ym => years.has(ym.slice(0, 4)))) {
+    const h = out.get(ym) || out.set(ym, { ym, unique: 0, visits: 0, pages: 0, hits: 0, bandwidth: 0 }).get(ym);
+    h.unique += d.general.TotalUnique || 0;
+    h.visits += d.general.TotalVisits || 0;
+    for (const r of d.sections.TIME || []) for (const k of ['pages', 'hits', 'bandwidth']) h[k] += r[k] || 0;
+  }
+  return [...out.values()];
 }
 
 // ---- routes ---------------------------------------------------------------------------------
@@ -189,7 +200,8 @@ async function api(parts, q) {
   const sites = listSites(DATA_DIR);
   if (parts[0] === 'sites') return sites;
   const [site, action, arg] = parts;
-  if (!Object.hasOwn(sites, site)) throw httpError(404, `unknown site ${site}`);
+  if (site === ALL) sites[ALL] = [...new Set(Object.values(sites).flat())].sort(); // shortcut: shadows a config named "*", rename it if one ever exists
+  else if (!Object.hasOwn(sites, site)) throw httpError(404, `unknown site ${site}`);
 
   const period = range(site, q, sites);
   const ranged = RANGE.some(k => q.has(k)); // forecast and host detail use the whole history unless a range is given
@@ -249,7 +261,7 @@ async function api(parts, q) {
   if (action === 'forecast') {
     const metric = q.get('metric') || 'visits';
     const h = +q.get('days') || 30;
-    const days = aggregateCached(site, sites[site].filter(inRange).map(ym => ({ ym, data: load(DATA_DIR, site, ym) }))).sections.DAY || [];
+    const days = aggregateCached(site, dataFiles(site, sites, inRange)).sections.DAY || [];
     // Fill missing days with 0 and drop the last (possibly incomplete) day.
     const series = [];
     if (days.length) {
@@ -267,14 +279,13 @@ async function api(parts, q) {
   if (action === 'ip') {
     const ip = arg || '';
     if (!/^[\w.:-]{1,255}$/.test(ip)) throw httpError(400, 'bad ip/host');
-    const months = sites[site].filter(inRange).map(ym => {
-      const r = (load(DATA_DIR, site, ym).sections.VISITOR || []).find(v => v.host === ip);
-      return r && { month: ym, ...r };
+    const months = dataFiles(site, sites, inRange).map(({ ym, site: s, data }) => {
+      const r = (data.sections.VISITOR || []).find(v => v.host === ip);
+      return r && { month: ym, ...(site === ALL && { site: s }), ...r };
     }).filter(Boolean);
     let log = { hits: [], truncated: false, files: [], note: null };
     const configured = process.env.AWSTATS_LOG_FILES ? process.env.AWSTATS_LOG_FILES.split(',') : null;
-    const lf = configured ? null : logFileFromConf(CONF_DIR, site);
-    const files = configured || (lf ? logFiles(lf) : []);
+    const files = configured || [...new Set(siteNames(site, sites).flatMap(s => { const lf = logFileFromConf(CONF_DIR, s); return lf ? logFiles(lf) : []; }))];
     if (!files.length) log.note = 'No readable log files found (set LogFile in the AWStats config or AWSTATS_LOG_FILES)';
     else log = { ...(await searchIp(files, ip)), files: files.map(f => path.basename(f)), note: null };
     return { host: ip, months, log };

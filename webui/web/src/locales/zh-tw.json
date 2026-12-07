@@ -196,5 +196,8 @@
   "Codes shown here gave hits or traffic “not viewed” by visitors, so they are not included in other charts.": "此處顯示的狀態碼產生了訪客「未檢視」的點擊或流量，因此未計入其他圖表。",
   "World map of visitors by country": "訪客國家世界地圖",
   "At least 14 days of history are needed": "至少需要 14 天的歷史資料",
-  "No readable log files found (set LogFile in the AWStats config or AWSTATS_LOG_FILES)": "找不到可讀取的日誌檔（請在 AWStats 設定中設定 LogFile 或 AWSTATS_LOG_FILES）"
+  "No readable log files found (set LogFile in the AWStats config or AWSTATS_LOG_FILES)": "找不到可讀取的日誌檔（請在 AWStats 設定中設定 LogFile 或 AWSTATS_LOG_FILES）",
+  "All sites": "所有網站",
+  "Site": "網站",
+  "Exact value not available for more than one site": "多個網站時無法取得精確數值"
 }

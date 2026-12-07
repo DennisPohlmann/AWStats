@@ -196,5 +196,8 @@
   "Codes shown here gave hits or traffic “not viewed” by visitors, so they are not included in other charts.": "여기에 표시된 코드는 방문자가 ‘조회하지 않은’ 히트나 트래픽을 발생시켰으므로 다른 차트에는 포함되지 않습니다.",
   "World map of visitors by country": "국가별 방문자 세계 지도",
   "At least 14 days of history are needed": "최소 14일의 기록이 필요합니다",
-  "No readable log files found (set LogFile in the AWStats config or AWSTATS_LOG_FILES)": "읽을 수 있는 로그 파일이 없습니다(AWStats 설정의 LogFile 또는 AWSTATS_LOG_FILES를 설정하세요)"
+  "No readable log files found (set LogFile in the AWStats config or AWSTATS_LOG_FILES)": "읽을 수 있는 로그 파일이 없습니다(AWStats 설정의 LogFile 또는 AWSTATS_LOG_FILES를 설정하세요)",
+  "All sites": "모든 사이트",
+  "Site": "사이트",
+  "Exact value not available for more than one site": "여러 사이트에 대해서는 정확한 값을 제공할 수 없습니다"
 }

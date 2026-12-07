@@ -196,5 +196,8 @@
   "Codes shown here gave hits or traffic “not viewed” by visitors, so they are not included in other charts.": "Les codes affichés ici ont généré des hits ou du trafic « non vu » par les visiteurs ; ils ne sont donc pas inclus dans les autres graphiques.",
   "World map of visitors by country": "Carte du monde des visiteurs par pays",
   "At least 14 days of history are needed": "Il faut au moins 14 jours d’historique",
-  "No readable log files found (set LogFile in the AWStats config or AWSTATS_LOG_FILES)": "Aucun fichier journal lisible trouvé (définissez LogFile dans la configuration AWStats ou AWSTATS_LOG_FILES)"
+  "No readable log files found (set LogFile in the AWStats config or AWSTATS_LOG_FILES)": "Aucun fichier journal lisible trouvé (définissez LogFile dans la configuration AWStats ou AWSTATS_LOG_FILES)",
+  "All sites": "Tous les sites",
+  "Site": "Site",
+  "Exact value not available for more than one site": "Valeur exacte non disponible pour plus d’un site"
 }

@@ -196,5 +196,8 @@
   "Codes shown here gave hits or traffic “not viewed” by visitors, so they are not included in other charts.": "Овде приказани кодови направили су погодке или саобраћај који посетиоци „нису видели“, па нису укључени у остале графиконе.",
   "World map of visitors by country": "Мапа света посетилаца по земљама",
   "At least 14 days of history are needed": "Потребно је најмање 14 дана историје",
-  "No readable log files found (set LogFile in the AWStats config or AWSTATS_LOG_FILES)": "Нису пронађене читљиве лог датотеке (подесите LogFile у AWStats конфигурацији или AWSTATS_LOG_FILES)"
+  "No readable log files found (set LogFile in the AWStats config or AWSTATS_LOG_FILES)": "Нису пронађене читљиве лог датотеке (подесите LogFile у AWStats конфигурацији или AWSTATS_LOG_FILES)",
+  "All sites": "Сви сајтови",
+  "Site": "Сајт",
+  "Exact value not available for more than one site": "Тачна вредност није доступна за више од једног сајта"
 }

@@ -196,5 +196,8 @@
   "Codes shown here gave hits or traffic “not viewed” by visitors, so they are not included in other charts.": "ここに表示されるコードは、訪問者が「閲覧していない」ヒットやトラフィックを生じさせたため、他のグラフには含まれません。",
   "World map of visitors by country": "国別訪問者の世界地図",
   "At least 14 days of history are needed": "少なくとも 14 日分の履歴が必要です",
-  "No readable log files found (set LogFile in the AWStats config or AWSTATS_LOG_FILES)": "読み取り可能なログファイルが見つかりません（AWStats 設定の LogFile または AWSTATS_LOG_FILES を設定してください）"
+  "No readable log files found (set LogFile in the AWStats config or AWSTATS_LOG_FILES)": "読み取り可能なログファイルが見つかりません（AWStats 設定の LogFile または AWSTATS_LOG_FILES を設定してください）",
+  "All sites": "すべてのサイト",
+  "Site": "サイト",
+  "Exact value not available for more than one site": "複数のサイトでは正確な値を表示できません"
 }
