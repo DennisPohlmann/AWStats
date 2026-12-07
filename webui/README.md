@@ -104,6 +104,13 @@ AWSTATS_DATA_DIR=/var/lib/awstats AWSTATS_CONF_DIR=/etc/awstats npm start
 | `AWSTATS_API_DOCS` | `true` | `false` switches the API reference `/api-docs` and `/api/openapi.json` off. |
 | `AWSTATS_MCP` | `false` | `true` switches the MCP endpoint `/mcp` on. It works without the API. |
 | `AWSTATS_MCP_TOKEN` | – | Optional: `/mcp` then requires `Authorization: Bearer <token>`. |
+| `AWSTATS_MCP_TOKEN_FILE` | – | The same token read from a file, e.g. a Docker or Podman secret (preferred over the variable). |
+| `AWSTATS_MCP_PROTOCOL_VERSIONS` | `2026-07-28,2025-11-25,2025-06-18` | MCP protocol revisions the server serves; nothing older than `2025-06-18` is possible. |
+| `AWSTATS_MCP_ALLOWED_ORIGINS` | – | Comma-separated browser origins allowed to call `/mcp`, e.g. `https://app.example.com`; besides them only `localhost`. |
+| `AWSTATS_MCP_PERSONAL_DATA` | `false` | `true` lets the MCP tools return hosts, user names and mail addresses (`lookup_host`, sections `VISITOR`, `LOGIN`, `EMAILSENDER`, `EMAILRECEIVER`). |
+| `AWSTATS_MCP_MAX_RESULT` | `524288` | Largest tool result in bytes; larger ones are refused with a hint to narrow the request. |
+| `AWSTATS_RATE_LIMIT` | `300` | Requests a minute to `/api` and `/mcp` per user (basic auth user or bearer token, else address); more get 429. `0` switches it off. |
+| `AWSTATS_AUDIT_LOG` | `true` | One JSON line per API and MCP request on stderr (see [Security](#security)). |
 | `AWSTATS_ALLOWED_HOSTS` | – | Comma-separated host names the API answers to, besides `localhost` and IP addresses, e.g. `stats.example.com`. Other `Host` headers get 403, which blocks DNS rebinding. |
 
 ### Behind a reverse proxy
@@ -176,20 +183,23 @@ interface.
 ## API
 
 The interface reads everything through a JSON API under `api/`, and scripts
-can use it the same way. It only reads (GET and HEAD; other methods get 405),
-has no login of its own and sits behind the same reverse proxy and login as
-the interface; under a path prefix it is at `/stats/api/...`.
+can use it the same way. The versioned base is `api/v1/` (`api/` answers the
+same, the interface uses it). It only reads (GET and HEAD; other methods get
+405), has no login of its own and sits behind the same reverse proxy and login
+as the interface; under a path prefix it is at `/stats/api/v1/...`. Each
+endpoint takes only its own query parameters, each once and in its format;
+anything else gets 400.
 
 | Endpoint | Returns |
 |---|---|
-| `GET api/sites` | Sites and the months (`YYYYMM`) each has data for |
-| `GET api/<site>/summary?from=&to=` | Totals, monthly history and every report of the period (lists cut to their top 100) |
-| `GET api/<site>/list/<SECTION>?from=&to=&q=&only=ip&sort=&offset=&limit=` | One report in full, filtered and paged, e.g. `DOMAIN` (countries), `SIDER` (pages), `BROWSER` |
-| `GET api/<site>/ip/<host>` | One host: its monthly values and its requests from the raw logs |
-| `GET api/<site>/forecast?metric=&days=` | Daily forecast with a 95 % band |
+| `GET api/v1/sites` | Sites and the months (`YYYYMM`) each has data for |
+| `GET api/v1/<site>/summary?from=&to=` | Totals, monthly history and every report of the period (lists cut to their top 100) |
+| `GET api/v1/<site>/list/<SECTION>?from=&to=&q=&only=ip&sort=&offset=&limit=` | One report in full, filtered and paged, e.g. `DOMAIN` (countries), `SIDER` (pages), `BROWSER` |
+| `GET api/v1/<site>/ip/<host>` | One host: its monthly values and its requests from the raw logs |
+| `GET api/v1/<site>/forecast?metric=&days=` | Daily forecast with a 95 % band |
 
 ```sh
-curl -u admin 'https://stats.example.com/api/example.com/list/DOMAIN?from=202609&to=202611&limit=10'
+curl -u admin 'https://stats.example.com/api/v1/example.com/list/DOMAIN?from=202609&to=202611&limit=10'
 ```
 
 The full description is the OpenAPI 3.1 document at `api/openapi.json`
@@ -210,13 +220,15 @@ assistant query the statistics with read-only tools:
 | `list_sites` | Sites and their months |
 | `get_summary` | Totals and monthly history of a period |
 | `get_report` | One report (countries, pages, browsers, referrers, days, hours, status codes, ...), sorted, filtered and paged |
-| `lookup_host` | One host: monthly values and its newest 100 requests from the raw logs |
+| `lookup_host` | One host: monthly values and its newest 100 requests from the raw logs (only with `AWSTATS_MCP_PERSONAL_DATA=true`) |
 | `get_forecast` | Daily forecast of visits, pages, hits or bandwidth |
 
 Every argument is checked (types, ranges, `YYYYMM`, section and host names)
-before a tool runs, and the tools only read. The answers contain IP addresses
-and, from `lookup_host`, single requests: the assistant's provider receives
-them, so connect it only where that is acceptable.
+before a tool runs, and the tools only read. The assistant's provider receives
+every answer, so personal data stays out by default: `lookup_host` and the
+sections with hosts, user names and mail addresses only come with
+`AWSTATS_MCP_PERSONAL_DATA=true`. Results are capped at
+`AWSTATS_MCP_MAX_RESULT` bytes.
 
 It speaks MCP over two transports, both without an SDK or extra dependency:
 
@@ -230,9 +242,12 @@ It speaks MCP over two transports, both without an SDK or extra dependency:
   ```
 
 - **Streamable HTTP** at `POST /mcp`, switched on with `AWSTATS_MCP=true`
-  (stateless: no sessions, JSON answers). It checks `Host` like the API,
-  refuses foreign `Origin` headers and, with `AWSTATS_MCP_TOKEN` set, a missing
-  bearer token. Behind the reverse proxy with basic auth from above:
+  (stateless: no sessions, no resumable streams, JSON answers; GET and
+  DELETE get 405). It checks `Host` like the API, refuses any `Origin` other
+  than `localhost` and `AWSTATS_MCP_ALLOWED_ORIGINS`, requires the
+  `MCP-Protocol-Version`, `Mcp-Method` and `Mcp-Name` headers to match the
+  request and, with a token set, refuses requests without it. Prefer stdio
+  where it fits. Behind the reverse proxy with basic auth from above:
 
   ```sh
   claude mcp add --transport http awstats https://stats.example.com/mcp \
@@ -249,12 +264,46 @@ It speaks MCP over two transports, both without an SDK or extra dependency:
   }
   ```
 
-  and run the container with `-e AWSTATS_MCP=true -e AWSTATS_MCP_TOKEN=<long random string>`
-  (e.g. `openssl rand -hex 32`), then
+  and run the container with `-e AWSTATS_MCP=true` and the token as a secret,
+  e.g. `openssl rand -hex 32 | podman secret create awstats-mcp-token -` and
+  `--secret awstats-mcp-token -e AWSTATS_MCP_TOKEN_FILE=/run/secrets/awstats-mcp-token`
+  (or `-e AWSTATS_MCP_TOKEN=...`), then
   `claude mcp add --transport http awstats https://stats.example.com/stats/mcp --header "Authorization: Bearer <token>"`.
 
 Protocol versions: the stateless `2026-07-28` (`server/discover`) and, with the
-`initialize` handshake, `2025-11-25`, `2025-06-18`, `2025-03-26` and `2024-11-05`.
+`initialize` handshake, `2025-11-25` and `2025-06-18`; `AWSTATS_MCP_PROTOCOL_VERSIONS`
+narrows that list, e.g. to `2026-07-28` once all clients speak it. A request with
+another version, without one, or whose header and body disagree is refused with
+400. Over stdio the version agreed by `initialize` holds for the connection;
+over HTTP every request names it.
+
+## Security
+
+The API and the MCP server follow the
+[CIS API Security Guide 1.0.0](https://www.cisecurity.org/) and the
+[CIS MCP Server Benchmark 1.0.0](https://www.cisecurity.org/) where the
+server itself can meet them; the rest is the job of the reverse proxy and the
+container:
+
+| Control | Where |
+|---|---|
+| TLS 1.2 or 1.3 only, HTTP redirected, login (basic auth or OIDC) | Reverse proxy (see [Behind a reverse proxy](#behind-a-reverse-proxy)) |
+| Read-only API, documented as OpenAPI, versioned (`api/v1`) | Server |
+| Strict input checks: known parameters only, formats and ranges, path segments | Server (API and MCP) |
+| `Host` check (DNS rebinding), `Origin` allowlist for `/mcp` | Server |
+| MCP protocol version allowlist (not below `2025-06-18`), header and body must agree, JSON-RPC ids not null and not reused while in flight | Server |
+| No sessions, no resumable streams; GET and DELETE on `/mcp` get 405 | Server |
+| Personal data kept from the AI provider unless switched on | Server (`AWSTATS_MCP_PERSONAL_DATA`) |
+| Request body limit (1 MB), result limit, rate limit per user | Server; add `client_max_body_size 1m;` and `limit_req` in nginx as a second layer |
+| `Cache-Control: no-store` for data, `nosniff`, `Referrer-Policy`, Content Security Policy and `frame-ancestors 'none'` for the pages | Server |
+| Audit log: one JSON line per request on stderr with an ISO 8601 time (never going back), event, method, route or tool, status or outcome, duration and user; for MCP also the JSON-RPC id, protocol version and the client and server name and version. Argument values and the host of `api/.../ip/<host>` are left out. | Server; ship stderr (`docker logs`, journald) to your log store |
+| Token from a secret file instead of the environment | `AWSTATS_MCP_TOKEN_FILE` |
+| Non-root user, read-only root file system, no capabilities, no new privileges, data mounted read-only | Container (`docker-compose.yml`, `podman run --read-only --cap-drop=ALL --security-opt=no-new-privileges`) |
+
+Not covered by the server: OAuth 2.1 / OIDC with short-lived tokens for `/mcp`
+(CIS MCP 3.1.2). The bearer token is a static secret; for remote access use
+stdio over SSH, or a proxy that does OIDC (for example oauth2-proxy) in front
+of `/mcp`.
 
 ## Development and tests
 
