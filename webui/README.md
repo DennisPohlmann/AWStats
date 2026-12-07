@@ -24,7 +24,7 @@ order and under the same menu on the left, with a fresh design:
 - **Hosts in detail:** a click on a host shows its monthly values from AWStats and every single request from the raw logs, rotated `.gz` files included.
 - **Forecast:** Holt-Winters with trend and weekly pattern, 14, 30 or 90 days ahead, with a 95 % band.
 - Periods are picked like Grafana's time picker: first Month, Year or Time range, then a quick range (current month, last month, last 3 or 12 months; current year, last 3 years, all time), a single month or year, or any from–to range of months. Quick ranges follow the calendar, so a bookmarked "last 3 months" stays relative (`?period=3m`). Every page and report has its own URL (`?view=…`, `#…`).
-- English and German (the browser language decides, the switch in the header overrides it), light and dark mode, phone layout.
+- English and German (the browser language decides, the switch in the header overrides it), light and dark mode, phone and tablet layout (menu as a drawer, tables that scroll sideways under a fixed first column, touch-sized controls).
 - Several sites: every config with data files shows up in the site selector.
 - **API:** the read-only JSON API behind the interface, described as OpenAPI 3.1 and browsable at `/api-docs` (see [API](#api)).
 - **MCP server:** lets an AI assistant such as Claude query the statistics (see [MCP server](#mcp-server)); off by default.

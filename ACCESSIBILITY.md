@@ -6,7 +6,8 @@ contrast setting, and on small phone screens.
 
 ## Goals
 
-- Work in current desktop and mobile browsers, from about 360 px wide.
+- Work in current desktop and mobile browsers, from about 360 px wide, on
+  phones and tablets with touch-sized controls and without zooming in.
 - Follow the [Web Content Accessibility Guidelines (WCAG) 2.2](https://www.w3.org/TR/WCAG22/)
   at level AA: enough color contrast in light and dark mode, a visible
   keyboard focus, labelled controls, and no content that works only on hover.
