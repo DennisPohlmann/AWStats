@@ -25,6 +25,10 @@ export function css() {
 const touch = typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches;
 const esc = echarts.format.encodeHTML; // labels come from logs (URLs, referrers): never raw HTML
 
+// Right-to-left languages read charts from the right: mirror the x axis, y axis labels on the right.
+const mirror = o => (document.documentElement.dir !== 'rtl' || !o.xAxis ? o
+  : { ...o, xAxis: { ...o.xAxis, inverse: !o.xAxis.inverse }, yAxis: { ...o.yAxis, position: 'right' } });
+
 export function EChart({ option, className = 'chart', onClick, label }) {
   const el = useRef(null), chart = useRef(null);
   useEffect(() => {
@@ -33,7 +37,7 @@ export function EChart({ option, className = 'chart', onClick, label }) {
     ro.observe(el.current);
     return () => { ro.disconnect(); chart.current.dispose(); };
   }, []);
-  useEffect(() => { if (option) chart.current.setOption(option, true); }, [option]);
+  useEffect(() => { if (option) chart.current.setOption(mirror(option), true); }, [option]);
   useEffect(() => {
     if (!onClick) return;
     chart.current.on('click', onClick);
@@ -202,7 +206,7 @@ export function Section({ id, title, links, sub, children, aside }) {
     <section className="report" id={id} aria-labelledby={`${id}-h`}>
       <header>
         <h2 id={`${id}-h`}>{title}</h2>
-        {links?.length > 0 && <nav className="links">{links.map(l => <button key={l.label} className="link" onClick={l.onClick}>{l.label} →</button>)}</nav>}
+        {links?.length > 0 && <nav className="links">{links.map(l => <button key={l.label} className="link" onClick={l.onClick}>{l.label} <span className="arrow" aria-hidden="true">→</span></button>)}</nav>}
         {aside}
       </header>
       {sub && <p className="sub">{sub}</p>}

@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import './style.css';
 import { css, useApi } from './ui.jsx';
@@ -186,6 +186,44 @@ function useActiveSection(ids, enabled) {
   return active;
 }
 
+// Language menu: button with the current language, a list of all languages in their own names.
+function LangMenu({ onChange }) {
+  const [open, setOpen] = useState(false);
+  const box = useRef(null);
+  const cur = LANGS.find(l => l.code === currentLang());
+  useEffect(() => {
+    if (!open) return;
+    box.current.querySelector('[aria-checked=true]')?.focus();
+    const away = e => { if (!box.current.contains(e.target)) setOpen(false); };
+    document.addEventListener('pointerdown', away);
+    return () => document.removeEventListener('pointerdown', away);
+  }, [open]);
+  const key = e => {
+    const items = [...box.current.querySelectorAll('[role=menuitemradio]')];
+    const i = items.indexOf(document.activeElement);
+    const to = { ArrowDown: i + 1, ArrowUp: i - 1, Home: 0, End: items.length - 1 }[e.key];
+    if (to !== undefined) { e.preventDefault(); items[(to + items.length) % items.length].focus(); }
+    if (e.key === 'Escape' || e.key === 'Tab') { setOpen(false); if (e.key === 'Escape') box.current.querySelector('button').focus(); }
+  };
+  return (
+    <div className="langmenu" ref={box} onKeyDown={open ? key : undefined}>
+      <button className="btn" aria-haspopup="menu" aria-expanded={open} aria-label={`${t('Language')}: ${cur.name}`} onClick={() => setOpen(o => !o)}>
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 5h9M7.5 3v2M10.5 5c-.6 4-3 8-7 10M5 9c1.5 3 3.5 5 6 6M13 21l4-10 4 10M14.5 17.5h5" /></svg>
+        <span lang={cur.intl}>{cur.name}</span>
+      </button>
+      {open && (
+        <ul role="menu" aria-label={t('Language')}>
+          {LANGS.map(l => (
+            <li key={l.code} role="none">
+              <button role="menuitemradio" aria-checked={l === cur} lang={l.intl} onClick={() => { setOpen(false); setLang(l.code); onChange(); box.current.querySelector('button').focus(); }}>{l.name}</button>
+            </li>
+          ))}
+        </ul>
+      )}
+    </div>
+  );
+}
+
 function App() {
   const [theme, setTheme] = useTheme();
   const [, setLangTick] = useState(0);
@@ -265,9 +303,7 @@ function App() {
             {d && <span className="muted">{t('Last update')}: {date(d.general.LastUpdate)}</span>}
           </div>
           {activePeriod && <PeriodPicker months={months} period={activePeriod} set={id => update({ period: id })} />}
-          <div className="seg small" role="group" aria-label={t('Language')}>
-            {LANGS.map(l => <button key={l.code} aria-pressed={currentLang() === l.code} title={l.name} onClick={() => { setLang(l.code); setLangTick(x => x + 1); }}>{l.code.toUpperCase()}</button>)}
-          </div>
+          <LangMenu onChange={() => setLangTick(x => x + 1)} />
           <span className="theme">{themeSelect}</span>
         </header>
         <main className={summary.loading ? 'loading' : ''}>
@@ -275,7 +311,7 @@ function App() {
           {detail ? (
             <section className="report detail">
               <header>
-                {detail.back && <button className="link back" onClick={() => goto(detail.back)}>← {t('Back to the main page')}</button>}
+                {detail.back && <button className="link back" onClick={() => goto(detail.back)}><span className="arrow" aria-hidden="true">←</span> {t('Back to the main page')}</button>}
                 <h2>{detail.title}{detail.sub && <span className="muted"> · {detail.sub}</span>}</h2>
               </header>
               {detail.body}

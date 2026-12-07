@@ -25,3 +25,9 @@ for (const file of fs.readdirSync(path.join(src, 'locales'))) {
     }
   });
 }
+
+test('every language of the menu has a translation', () => {
+  const codes = [...fs.readFileSync(path.join(src, 'i18n.js'), 'utf8').matchAll(/\{ code: '([\w-]+)'/g)].map(m => m[1]).filter(c => c !== 'en');
+  const files = fs.readdirSync(path.join(src, 'locales')).map(f => f.replace(/\.json$/, '')).sort();
+  assert.deepStrictEqual([...codes].sort(), files);
+});

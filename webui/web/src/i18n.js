@@ -1,19 +1,46 @@
 // Interface text and formats. The English text is the key; a translation maps it to its own text.
 // Placeholders like {count} are filled from vars.
-import de from './locales/de.json';
+const dicts = import.meta.glob('./locales/*.json', { eager: true, import: 'default' });
 
-// code: BCP 47 tag for <html lang>; intl: locale for numbers and dates (English uses day/month/year, 24 h).
+// code: language selector and locales/<code>.json; intl: BCP 47 tag for <html lang>, numbers and dates
+// (English uses day/month/year, 24 h; Arabic keeps Western digits like the charts); dir: text direction.
 export const LANGS = [
-  { code: 'en', intl: 'en-GB', name: 'English', dict: {} },
-  { code: 'de', intl: 'de-DE', name: 'Deutsch', dict: de },
-];
+  { code: 'en', intl: 'en-GB', name: 'English' },
+  { code: 'de', intl: 'de-DE', name: 'Deutsch' },
+  { code: 'ru', intl: 'ru-RU', name: 'Русский' },
+  { code: 'es', intl: 'es-ES', name: 'Español' },
+  { code: 'fr', intl: 'fr-FR', name: 'Français' },
+  { code: 'pt', intl: 'pt-PT', name: 'Português' },
+  { code: 'nl', intl: 'nl-NL', name: 'Nederlands' },
+  { code: 'da', intl: 'da-DK', name: 'Dansk' },
+  { code: 'pl', intl: 'pl-PL', name: 'Polski' },
+  { code: 'pt-br', intl: 'pt-BR', name: 'Português (Brasil)' },
+  { code: 'sr', intl: 'sr-Cyrl-RS', name: 'Српски' },
+  { code: 'zh-tw', intl: 'zh-TW', name: '繁體中文' },
+  { code: 'zh-cn', intl: 'zh-CN', name: '简体中文' },
+  { code: 'ja', intl: 'ja-JP', name: '日本語' },
+  { code: 'ko', intl: 'ko-KR', name: '한국어' },
+  { code: 'ar', intl: 'ar-u-nu-latn', name: 'العربية', dir: 'rtl' },
+  { code: 'tr', intl: 'tr-TR', name: 'Türkçe' },
+  { code: 'it', intl: 'it-IT', name: 'Italiano' },
+  { code: 'uk', intl: 'uk-UA', name: 'Українська' },
+  { code: 'cs', intl: 'cs-CZ', name: 'Čeština' },
+  { code: 'sv', intl: 'sv-SE', name: 'Svenska' },
+].map(l => ({ ...l, dict: dicts[`./locales/${l.code}.json`] || {} }));
+
+// Browser language tags like "pt-BR", "zh-Hant-HK" or "de-AT" to one of ours.
+export function match(tag) {
+  const t = String(tag).toLowerCase();
+  const zh = t.startsWith('zh') && (/-(hant|tw|hk|mo)\b/.test(t) ? 'zh-tw' : 'zh-cn');
+  return LANGS.find(l => l.code === t) || LANGS.find(l => l.code === zh) || LANGS.find(l => l.code === t.split('-')[0]);
+}
 
 const saved = (() => { try { return localStorage.getItem('lang'); } catch { return null; } })();
-const browser = (navigator.languages || []).map(l => l.slice(0, 2));
-let lang = LANGS.find(l => l.code === saved) || LANGS.find(l => browser.includes(l.code)) || LANGS[0];
+let lang = LANGS.find(l => l.code === saved) || (navigator.languages || []).map(match).find(Boolean) || LANGS[0];
 let nf, cn;
 function apply() {
-  document.documentElement.lang = lang.code;
+  document.documentElement.lang = lang.intl;
+  document.documentElement.dir = lang.dir || 'ltr';
   nf = new Intl.NumberFormat(lang.intl);
   try { cn = new Intl.DisplayNames([lang.intl], { type: 'region', fallback: 'none' }); } catch { cn = null; }
 }
@@ -34,12 +61,15 @@ export function t(s, vars) {
 // ---- formats -------------------------------------------------------------------------------------
 export const n = v => (v == null || v === '' ? '' : nf.format(v));
 export const dec = (v, d = 1) => (v == null || !isFinite(v) ? '' : v.toLocaleString(lang.intl, { maximumFractionDigits: d, minimumFractionDigits: d }));
-export const pct = (v, total) => (total ? `${(100 * (v || 0) / total).toLocaleString(lang.intl, { maximumFractionDigits: 1, minimumFractionDigits: 1 })} %` : '');
+// Right-to-left text would show "12.5 MB" as "MB 12.5": keep a number with its unit together.
+const iso = s => (lang.dir === 'rtl' ? `\u2066${s}\u2069` : s);
+export const pct = (v, total) => (total ? iso(`${(100 * (v || 0) / total).toLocaleString(lang.intl, { maximumFractionDigits: 1, minimumFractionDigits: 1 })} %`) : '');
 export function bytes(v) {
   if (!v) return '0 B';
   const u = ['B', 'KB', 'MB', 'GB', 'TB']; let i = 0;
   while (v >= 1024 && i < u.length - 1) { v /= 1024; i++; }
-  return `${v.toLocaleString(lang.intl, { maximumFractionDigits: i ? 2 : 0 })} ${u[i]}`;
+  const out = `${v.toLocaleString(lang.intl, { maximumFractionDigits: i ? 2 : 0 })} ${u[i]}`;
+  return iso(out);
 }
 const utc = s => new Date(Date.UTC(+s.slice(0, 4), +s.slice(4, 6) - 1, +s.slice(6, 8) || 1, +s.slice(8, 10) || 0, +s.slice(10, 12) || 0));
 // AWStats dates are numbers like 20261031222426 or strings like 20261031
