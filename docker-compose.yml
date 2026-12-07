@@ -31,6 +31,8 @@ services:
     #   AWSTATS_WEBUI: "true"
     #   AWSTATS_API: "true"
     #   AWSTATS_API_DOCS: "true"     # /api-docs and /api/openapi.json
+    #   AWSTATS_MCP: "false"         # MCP server at /mcp
+    #   AWSTATS_MCP_TOKEN: ""        # optional bearer token for /mcp
     restart: unless-stopped
 
   updater:

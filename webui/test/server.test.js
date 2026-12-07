@@ -118,5 +118,6 @@ test('HTTP: OpenAPI document, API docs page, read-only methods', async () => {
     const r = await fetch(base + '/api-docs/', { redirect: 'manual' });
     assert.strictEqual(r.status, 301);
     assert.strictEqual(r.headers.get('location'), '../api-docs');
+    assert.strictEqual((await fetch(base + '/mcp', { method: 'POST', body: '{}' })).status, 404); // MCP is off by default
   } finally { server.close(); }
 });

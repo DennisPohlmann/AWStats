@@ -22,8 +22,10 @@
 # the configs and logs into the web container too (or set
 # AWSTATS_LOG_FILES). Countries and cities of IP addresses: set
 # AWSTATS_GEOIP_DB (and AWSTATS_GEOIP_DOWNLOAD=1) for the updater, see the
-# section "IP geolocation" in README.md. The web image also serves the API
-# and its reference at /api-docs. See README.md and webui/README.md.
+# section "IP geolocation" in README.md. The web image also serves the API,
+# its reference at /api-docs and, with -e AWSTATS_MCP=true, an MCP server at
+# /mcp (stdio: docker exec -i awstats node server/mcp.js). See README.md and
+# webui/README.md.
 
 # Base images pinned by digest, so Dependabot can update them (a new digest
 # behind the same tag is an Alpine, Node or Go patch).
@@ -76,7 +78,8 @@ ENV NODE_ENV=production \
     HOST=0.0.0.0 \
     PORT=3000 \
     AWSTATS_DATA_DIR=/var/lib/awstats \
-    AWSTATS_CONF_DIR=/etc/awstats
+    AWSTATS_CONF_DIR=/etc/awstats \
+    AWSTATS_VERSION=${VERSION}
 COPY --from=build /src/server ./server
 COPY --from=build /src/web/dist ./web/dist
 COPY LICENSE ./

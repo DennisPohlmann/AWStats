@@ -27,6 +27,7 @@ order and under the same menu on the left, with a fresh design:
 - English and German (the browser language decides, the switch in the header overrides it), light and dark mode, phone layout.
 - Several sites: every config with data files shows up in the site selector.
 - **API:** the read-only JSON API behind the interface, described as OpenAPI 3.1 and browsable at `/api-docs` (see [API](#api)).
+- **MCP server:** lets an AI assistant such as Claude query the statistics (see [MCP server](#mcp-server)); off by default.
 
 Labels (browsers, operating systems and their families, robots, search
 engines, countries, HTTP codes, file types) come from the AWStats tables in
@@ -101,6 +102,8 @@ AWSTATS_DATA_DIR=/var/lib/awstats AWSTATS_CONF_DIR=/etc/awstats npm start
 | `AWSTATS_WEBUI` | `true` | `false` switches the web interface off (the API can stay on). |
 | `AWSTATS_API` | `true` | `false` switches the API off, and with it the web interface and the API docs, which need it. |
 | `AWSTATS_API_DOCS` | `true` | `false` switches the API reference `/api-docs` and `/api/openapi.json` off. |
+| `AWSTATS_MCP` | `false` | `true` switches the MCP endpoint `/mcp` on. It works without the API. |
+| `AWSTATS_MCP_TOKEN` | – | Optional: `/mcp` then requires `Authorization: Bearer <token>`. |
 | `AWSTATS_ALLOWED_HOSTS` | – | Comma-separated host names the API answers to, besides `localhost` and IP addresses, e.g. `stats.example.com`. Other `Host` headers get 403, which blocks DNS rebinding. |
 
 ### Behind a reverse proxy
@@ -197,12 +200,68 @@ The page is part of the built interface and loads nothing from other servers
 switches both off, `AWSTATS_API=false` the whole API; the interface needs the
 API, so it goes off with it.
 
+## MCP server
+
+The [Model Context Protocol](https://modelcontextprotocol.io) server lets an AI
+assistant query the statistics with read-only tools:
+
+| Tool | Does |
+|---|---|
+| `list_sites` | Sites and their months |
+| `get_summary` | Totals and monthly history of a period |
+| `get_report` | One report (countries, pages, browsers, referrers, days, hours, status codes, ...), sorted, filtered and paged |
+| `lookup_host` | One host: monthly values and its newest 100 requests from the raw logs |
+| `get_forecast` | Daily forecast of visits, pages, hits or bandwidth |
+
+Every argument is checked (types, ranges, `YYYYMM`, section and host names)
+before a tool runs, and the tools only read. The answers contain IP addresses
+and, from `lookup_host`, single requests: the assistant's provider receives
+them, so connect it only where that is acceptable.
+
+It speaks MCP over two transports, both without an SDK or extra dependency:
+
+- **stdio:** `node server/mcp.js`, in the container
+  `docker exec -i awstats node server/mcp.js`. It needs no setting and no
+  open port; access is whoever may run the command. With Claude Code on
+  another machine, over SSH:
+
+  ```sh
+  claude mcp add awstats -- ssh stats-host docker exec -i awstats node server/mcp.js
+  ```
+
+- **Streamable HTTP** at `POST /mcp`, switched on with `AWSTATS_MCP=true`
+  (stateless: no sessions, JSON answers). It checks `Host` like the API,
+  refuses foreign `Origin` headers and, with `AWSTATS_MCP_TOKEN` set, a missing
+  bearer token. Behind the reverse proxy with basic auth from above:
+
+  ```sh
+  claude mcp add --transport http awstats https://stats.example.com/mcp \
+    --header "Authorization: Basic $(printf 'admin:password' | base64)"
+  ```
+
+  With a token instead of the proxy login (a client that cannot send basic
+  auth), give `/mcp` its own nginx location without `auth_basic`; an exact
+  location wins over the `/stats/` prefix:
+
+  ```nginx
+  location = /stats/mcp {
+      proxy_pass http://127.0.0.1:3000/mcp;
+  }
+  ```
+
+  and run the container with `-e AWSTATS_MCP=true -e AWSTATS_MCP_TOKEN=<long random string>`
+  (e.g. `openssl rand -hex 32`), then
+  `claude mcp add --transport http awstats https://stats.example.com/stats/mcp --header "Authorization: Bearer <token>"`.
+
+Protocol versions: the stateless `2026-07-28` (`server/discover`) and, with the
+`initialize` handshake, `2025-11-25`, `2025-06-18`, `2025-03-26` and `2024-11-05`.
+
 ## Development and tests
 
 ```sh
 cd webui
 sh testdata/build.sh                      # test logs (Apache + nginx) and data files made with the Go updater (needs Go)
-npm test                                  # reader, API, IP search and forecast against those files
+npm test                                  # reader, API, MCP server, IP search and forecast against those files
 npm start & npm run dev                   # Vite dev server with a proxy to the API
 ```
 

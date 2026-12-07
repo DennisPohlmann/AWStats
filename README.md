@@ -38,7 +38,7 @@ Not supported (any more): `LogFormat` 2, 3 and 5, mail and ftp logs
 - Country flags, a world map of the countries, operating system and browser icons; English and German.
 - IP search across the raw logs, rotated `.gz` files included.
 - Several sites, light and dark mode, phone layout.
-- A documented read-only JSON API for scripts (OpenAPI, browsable at `/api-docs`); interface, API and docs can each be switched off.
+- A documented read-only JSON API (OpenAPI, browsable at `/api-docs`) and an MCP server, so scripts and AI assistants such as Claude can query the statistics; each can be switched off.
 - Runs as a container (`ghcr.io/dennispohlmann/awstats`) or with Node.js behind a reverse proxy.
 
 Details: [webui/README.md](webui/README.md).

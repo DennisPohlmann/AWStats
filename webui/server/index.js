@@ -7,6 +7,7 @@ const { listSites, load } = require('./datafile');
 const { forecast } = require('./forecast');
 const { logFileFromConf, logFiles, searchIp } = require('./logsearch');
 const L = require('./labels.json');
+const mcp = require('./mcp');
 const OPENAPI = require('./openapi.json');
 
 const DATA_DIR = process.env.AWSTATS_DATA_DIR || path.join(__dirname, '../testdata/data');
@@ -28,6 +29,7 @@ function flag(name, def) {
 const API = flag('AWSTATS_API', true);
 const WEBUI = API && flag('AWSTATS_WEBUI', true);
 const API_DOCS = API && flag('AWSTATS_API_DOCS', true);
+const MCP = flag('AWSTATS_MCP', false); // the MCP endpoint calls the API functions directly, so it works without AWSTATS_API
 const ALLOWED_HOSTS = (process.env.AWSTATS_ALLOWED_HOSTS || '').toLowerCase().split(',').map(h => h.trim()).filter(Boolean);
 function hostAllowed(header = '') {
   const h = header.toLowerCase().replace(/:\d+$/, '').replace(/^\[(.*)\]$/, '$1');
@@ -231,6 +233,10 @@ const server = http.createServer(async (req, res) => {
       res.writeHead(200, { 'content-type': 'text/plain' });
       return res.end('ok');
     }
+    if (url.pathname === '/mcp') {
+      if (!MCP) throw httpError(404, 'MCP server switched off (AWSTATS_MCP)');
+      return await mcp.handleHttp(req, res, hostAllowed);
+    }
     if (url.pathname === '/api' || url.pathname.startsWith('/api/')) {
       if (!API) throw httpError(404, 'API switched off (AWSTATS_API)');
       if (!hostAllowed(req.headers.host)) throw httpError(403, 'host not allowed: add it to AWSTATS_ALLOWED_HOSTS');
@@ -264,5 +270,5 @@ const server = http.createServer(async (req, res) => {
   }
 });
 
-if (require.main === module) server.listen(PORT, HOST, () => console.log(`AWStats on http://${HOST}:${PORT}  data: ${DATA_DIR}  web interface: ${WEBUI ? 'on' : 'off'}  API: ${API ? 'on' : 'off'}  API docs: ${API_DOCS ? 'on' : 'off'}`));
+if (require.main === module) server.listen(PORT, HOST, () => console.log(`AWStats on http://${HOST}:${PORT}  data: ${DATA_DIR}  web interface: ${WEBUI ? 'on' : 'off'}  API: ${API ? 'on' : 'off'}  API docs: ${API_DOCS ? 'on' : 'off'}  MCP: ${MCP ? 'on' : 'off'}`));
 module.exports = { api, aggregate, server, hostAllowed };
