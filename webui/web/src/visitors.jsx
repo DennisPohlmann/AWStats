@@ -11,7 +11,7 @@ export function Visitors({ site, from, to, c }) {
   useEffect(() => { const t = setTimeout(() => { setDebounced(q.trim()); setOffset(0); }, 250); return () => clearTimeout(t); }, [q]);
   useEffect(() => setOffset(0), [site, from, to]);
   const fullHost = /^(\d{1,3}\.){3}\d{1,3}$|^[0-9a-f]*:[0-9a-f:]+$|^[a-z0-9-]+(\.[a-z0-9-]+)*\.[a-z]{2,}$/i.test(q.trim()); // log search matches whole IPs/hosts only
-  const base = `/api/${encodeURIComponent(site)}`;
+  const base = `api/${encodeURIComponent(site)}`;
   const list = useApi(`${base}/list/VISITOR?from=${from}&to=${to}&q=${encodeURIComponent(debounced)}&offset=${offset}&limit=${PAGE}`);
   const total = list.data?.total || 0;
 

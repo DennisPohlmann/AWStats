@@ -87,8 +87,9 @@ AWSTATS_DATA_DIR=/var/lib/awstats AWSTATS_CONF_DIR=/etc/awstats npm start
 
 The interface shows IP addresses and single requests, which is personal data.
 The server therefore listens on `127.0.0.1` by default. Publish it only through
-a reverse proxy with authentication, on its own host name (the interface loads
-`/api/...` from the root path).
+a reverse proxy with authentication, either on its own host name or under a
+path prefix such as `/stats/` (the interface loads its assets and `api/...`
+relative to the page URL; the proxy strips the prefix).
 
 nginx:
 
@@ -104,6 +105,18 @@ server {
 ```
 
 nginx sends `127.0.0.1:3000` as `Host` here, so nothing else is needed.
+
+Under a path prefix on an existing nginx server (the trailing slashes make
+nginx strip `/stats/` before passing the request on):
+
+```nginx
+location = /stats { return 301 /stats/; }
+location /stats/ {
+    auth_basic "Statistics";
+    auth_basic_user_file /etc/nginx/htpasswd-stats;
+    proxy_pass http://127.0.0.1:3000/;
+}
+```
 
 HAProxy passes the client's `Host` header on, so set
 `AWSTATS_ALLOWED_HOSTS=stats.example.com` (in the container with

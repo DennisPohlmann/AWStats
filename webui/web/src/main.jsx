@@ -61,7 +61,7 @@ function useUrlState(key, initial) {
 function App() {
   const [theme, setTheme] = useTheme();
   const c = useMemo(css, [theme, document.documentElement.dataset.theme, matchMedia('(prefers-color-scheme: dark)').matches]);
-  const sites = useApi('/api/sites');
+  const sites = useApi('api/sites');
   const siteNames = Object.keys(sites.data || {});
   const [site, setSite] = useUrlState('site', store.get('site') || '');
   const activeSite = siteNames.includes(site) ? site : siteNames[0];
@@ -72,7 +72,7 @@ function App() {
   const [tabParam, setTab] = useUrlState('tab', TABS[0]);
   const tab = TABS.includes(tabParam) ? tabParam : TABS[0];
   const [from, to] = (activePeriod || ':-').split(':')[1].split('-');
-  const summary = useApi(activeSite && activePeriod ? `/api/${encodeURIComponent(activeSite)}/summary?from=${from}&to=${to}` : null);
+  const summary = useApi(activeSite && activePeriod ? `api/${encodeURIComponent(activeSite)}/summary?from=${from}&to=${to}` : null);
 
   if (sites.error) return <main><p className="error">API nicht erreichbar: {sites.error.message}</p></main>;
   if (sites.data && !siteNames.length) return <main><p className="note">Keine AWStats-Datendateien gefunden. Prüfe AWSTATS_DATA_DIR.</p></main>;
@@ -294,7 +294,7 @@ function Errors({ d, c }) {
 function Forecast({ site, c }) {
   const [metric, setMetric] = useState('visits');
   const [days, setDays] = useState(30);
-  const f = useApi(`/api/${encodeURIComponent(site)}/forecast?metric=${metric}&days=${days}`);
+  const f = useApi(`api/${encodeURIComponent(site)}/forecast?metric=${metric}&days=${days}`);
   const fmt = fmtFor(metric);
   const option = useMemo(() => {
     if (!f.data?.forecast) return null;
