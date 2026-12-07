@@ -36,7 +36,7 @@ COPY go.mod go.sum ./
 COPY cmd/ ./cmd/
 RUN CGO_ENABLED=0 go build -trimpath -ldflags "-s -w -X main.version=${VERSION}" -o /awstats ./cmd/awstats
 
-FROM alpine:3.24@sha256:f59abe656b692d901e184be3445e084786602108599d2a51d229c0f5a48c71bf AS updater
+FROM alpine:3.25@sha256:69447917796609cfd4bc55d0e4989e311549510ca3c5ee4eb768e25dce5f78bc AS updater
 ARG VERSION=dev
 LABEL org.opencontainers.image.title="awstats-updater" \
       org.opencontainers.image.description="AWStats updater: web server logs to AWStats data files" \
@@ -51,7 +51,7 @@ USER awstats
 ENTRYPOINT ["awstats"]
 CMD ["-all", "-every=1h"]
 
-FROM node:26-alpine@sha256:6bd9ab43c0ec0190ca7b2d193906cb8b7edf6e7f4afa43ddeccd6452710bffb5 AS build
+FROM node:26-alpine@sha256:454d0b047f8c94058fee4e5c4c05c6ff84eb61989321c334cbb6f343f295a9eb AS build
 ENV NPM_CONFIG_UPDATE_NOTIFIER=false
 WORKDIR /src
 COPY webui/package.json webui/package-lock.json ./
@@ -60,7 +60,7 @@ COPY webui/ ./
 RUN npm run build
 
 # web: the last stage, so a plain "docker build" gives the web interface.
-FROM node:26-alpine@sha256:6bd9ab43c0ec0190ca7b2d193906cb8b7edf6e7f4afa43ddeccd6452710bffb5 AS web
+FROM node:26-alpine@sha256:454d0b047f8c94058fee4e5c4c05c6ff84eb61989321c334cbb6f343f295a9eb AS web
 ARG VERSION=dev
 LABEL org.opencontainers.image.title="awstats" \
       org.opencontainers.image.description="AWStats web interface for AWStats data files" \
