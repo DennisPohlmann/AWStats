@@ -7,6 +7,7 @@ const { listSites, load } = require('./datafile');
 const { forecast } = require('./forecast');
 const { logFileFromConf, logFiles, searchIp } = require('./logsearch');
 const L = require('./labels.json');
+const OPENAPI = require('./openapi.json');
 
 const DATA_DIR = process.env.AWSTATS_DATA_DIR || path.join(__dirname, '../testdata/data');
 const CONF_DIR = process.env.AWSTATS_CONF_DIR || '/etc/awstats';
@@ -15,6 +16,18 @@ const PORT = +process.env.PORT || 3000;
 const HOST = process.env.HOST || '127.0.0.1'; // the UI shows visitor IPs: keep it local, publish via reverse proxy with auth
 // Host names the API answers to besides localhost and IP addresses. Blocks DNS rebinding:
 // a foreign web page whose name resolves to 127.0.0.1 still sends its own name as Host.
+// Switches: the web interface reads everything through the API, and the API docs describe it,
+// so both go off with the API.
+function flag(name, def) {
+  const v = (process.env[name] || '').trim().toLowerCase();
+  if (!v) return def;
+  if (['1', 'true', 'yes', 'on'].includes(v)) return true;
+  if (['0', 'false', 'no', 'off'].includes(v)) return false;
+  throw new Error(`${name} must be true or false, not "${process.env[name]}"`);
+}
+const API = flag('AWSTATS_API', true);
+const WEBUI = API && flag('AWSTATS_WEBUI', true);
+const API_DOCS = API && flag('AWSTATS_API_DOCS', true);
 const ALLOWED_HOSTS = (process.env.AWSTATS_ALLOWED_HOSTS || '').toLowerCase().split(',').map(h => h.trim()).filter(Boolean);
 function hostAllowed(header = '') {
   const h = header.toLowerCase().replace(/:\d+$/, '').replace(/^\[(.*)\]$/, '$1');
@@ -161,7 +174,7 @@ async function api(parts, q) {
     if (needle) rows = rows.filter(r => Object.values(r).some(v => String(v).toLowerCase().includes(needle)));
     if (q.get('only') === 'ip') rows = rows.filter(r => net.isIP(String(Object.values(r)[0])) !== 0); // unresolved IP addresses
     rows = [...rows].sort(sort ? (a, b) => (+b[sort] || 0) - (+a[sort] || 0) : (a, b) => SORT_COL(b) - SORT_COL(a));
-    const offset = Math.max(0, +q.get('offset') || 0), limit = Math.min(1000, +q.get('limit') || 50);
+    const offset = Math.max(0, +q.get('offset') || 0), limit = Math.min(1000, Math.max(1, +q.get('limit') || 50));
     const sum = {}; // column sums over the whole section, for percentages
     for (const r of sections[arg] || []) for (const [k, v] of Object.entries(r)) if (typeof v === 'number' && !MAX_KEYS.includes(k)) sum[k] = (sum[k] || 0) + v;
     return { total: rows.length, sum, rows: rows.slice(offset, offset + limit) };
@@ -218,17 +231,29 @@ const server = http.createServer(async (req, res) => {
       res.writeHead(200, { 'content-type': 'text/plain' });
       return res.end('ok');
     }
-    if (url.pathname.startsWith('/api/')) {
+    if (url.pathname === '/api' || url.pathname.startsWith('/api/')) {
+      if (!API) throw httpError(404, 'API switched off (AWSTATS_API)');
       if (!hostAllowed(req.headers.host)) throw httpError(403, 'host not allowed: add it to AWSTATS_ALLOWED_HOSTS');
+      if (req.method !== 'GET' && req.method !== 'HEAD') { res.setHeader('allow', 'GET, HEAD'); throw httpError(405, 'read-only API: use GET'); }
+      if (url.pathname === '/api/openapi.json') {
+        if (!API_DOCS) throw httpError(404, 'API docs switched off (AWSTATS_API_DOCS)');
+        res.writeHead(200, { 'content-type': 'application/json; charset=utf-8' });
+        return res.end(JSON.stringify(OPENAPI));
+      }
       let parts;
       try { parts = url.pathname.slice(5).split('/').map(decodeURIComponent); } catch { throw httpError(400, 'bad url encoding'); }
       const body = JSON.stringify(await api(parts, url.searchParams));
       res.writeHead(200, { 'content-type': 'application/json; charset=utf-8' });
       return res.end(body);
     }
+    // API reference (Scalar). Without a trailing slash, so its relative asset and API URLs also work under a path prefix.
+    if (url.pathname === '/api-docs/') { res.writeHead(301, { location: '../api-docs' }); return res.end(); }
     // static files of the built web UI, SPA fallback to index.html
-    let file = path.normalize(path.join(WEB_DIR, url.pathname));
+    let file = path.normalize(path.join(WEB_DIR, url.pathname === '/api-docs' ? 'api-docs.html' : url.pathname));
     if (!file.startsWith(WEB_DIR + path.sep) || !fs.existsSync(file) || fs.statSync(file).isDirectory()) file = path.join(WEB_DIR, 'index.html');
+    const page = path.relative(WEB_DIR, file);
+    if (page === 'index.html' && !WEBUI) throw httpError(404, 'web interface switched off (AWSTATS_WEBUI or AWSTATS_API)');
+    if (page === 'api-docs.html' && !API_DOCS) throw httpError(404, 'API docs switched off (AWSTATS_API_DOCS or AWSTATS_API)');
     if (!fs.existsSync(file)) { res.writeHead(404); return res.end('web UI not built: run "npm run build"'); }
     res.writeHead(200, { 'content-type': MIME[path.extname(file)] || 'application/octet-stream' });
     fs.createReadStream(file).pipe(res);
@@ -239,5 +264,5 @@ const server = http.createServer(async (req, res) => {
   }
 });
 
-if (require.main === module) server.listen(PORT, HOST, () => console.log(`AWStats NG on http://${HOST}:${PORT}  data: ${DATA_DIR}`));
+if (require.main === module) server.listen(PORT, HOST, () => console.log(`AWStats on http://${HOST}:${PORT}  data: ${DATA_DIR}  web interface: ${WEBUI ? 'on' : 'off'}  API: ${API ? 'on' : 'off'}  API docs: ${API_DOCS ? 'on' : 'off'}`));
 module.exports = { api, aggregate, server, hostAllowed };

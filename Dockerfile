@@ -22,7 +22,8 @@
 # the configs and logs into the web container too (or set
 # AWSTATS_LOG_FILES). Countries and cities of IP addresses: set
 # AWSTATS_GEOIP_DB (and AWSTATS_GEOIP_DOWNLOAD=1) for the updater, see the
-# section "IP geolocation" in README.md. See README.md and webui/README.md.
+# section "IP geolocation" in README.md. The web image also serves the API
+# and its reference at /api-docs. See README.md and webui/README.md.
 
 # Base images pinned by digest, so Dependabot can update them (a new digest
 # behind the same tag is an Alpine, Node or Go patch).

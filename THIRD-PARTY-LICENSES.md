@@ -51,6 +51,12 @@ pinned in `webui/package-lock.json`.
 | flag-icons (country flags) | 7.6.0 | MIT | https://github.com/lipis/flag-icons |
 | simple-icons (operating system and browser icons) | 16.40.0 | CC0-1.0 | https://github.com/simple-icons/simple-icons |
 
+The API reference page (`/api-docs`) bundles
+[@scalar/api-reference](https://github.com/scalar/scalar) 1.87.0 (MIT) and the
+packages it depends on, among them Vue (MIT); their licenses are MIT, Apache-2.0,
+ISC, BSD-2-Clause, BSD-3-Clause, AFL-2.1 or BSD-3-Clause (json-schema) and MIT or
+CC0-1.0 (type-fest), see `webui/package-lock.json`.
+
 The brand icons are trademarks of their owners and are used only to name the
 operating system or browser. The world map (`webui/web/src/world.json`) is
 derived from [Natural Earth](https://www.naturalearthdata.com/) 1:110m

@@ -26,6 +26,7 @@ order and under the same menu on the left, with a fresh design:
 - Periods: current month, last 3 or 12 months, all time, single years and months. Every page and report has its own URL (`?view=…`, `#…`).
 - English and German (the browser language decides, the switch in the header overrides it), light and dark mode, phone layout.
 - Several sites: every config with data files shows up in the site selector.
+- **API:** the read-only JSON API behind the interface, described as OpenAPI 3.1 and browsable at `/api-docs` (see [API](#api)).
 
 Labels (browsers, operating systems and their families, robots, search
 engines, countries, HTTP codes, file types) come from the AWStats tables in
@@ -97,6 +98,9 @@ AWSTATS_DATA_DIR=/var/lib/awstats AWSTATS_CONF_DIR=/etc/awstats npm start
 | `AWSTATS_CONF_DIR` | `/etc/awstats` | Directory with `awstats.<site>.conf`; `LogFile` is read from there for the IP search. |
 | `AWSTATS_LOG_FILES` | – | Optional: comma-separated log files for the IP search, when `LogFile` is a pipe or uses `%YYYY` tags. |
 | `PORT` / `HOST` | `3000` / `127.0.0.1` | Listen address. |
+| `AWSTATS_WEBUI` | `true` | `false` switches the web interface off (the API can stay on). |
+| `AWSTATS_API` | `true` | `false` switches the API off, and with it the web interface and the API docs, which need it. |
+| `AWSTATS_API_DOCS` | `true` | `false` switches the API reference `/api-docs` and `/api/openapi.json` off. |
 | `AWSTATS_ALLOWED_HOSTS` | – | Comma-separated host names the API answers to, besides `localhost` and IP addresses, e.g. `stats.example.com`. Other `Host` headers get 403, which blocks DNS rebinding. |
 
 ### Behind a reverse proxy
@@ -165,6 +169,33 @@ Restart=on-failure
 The user needs read access to the data files and, for the IP search, to the
 logs (often `root:adm`). Unreadable log files are skipped and named in the
 interface.
+
+## API
+
+The interface reads everything through a JSON API under `api/`, and scripts
+can use it the same way. It only reads (GET and HEAD; other methods get 405),
+has no login of its own and sits behind the same reverse proxy and login as
+the interface; under a path prefix it is at `/stats/api/...`.
+
+| Endpoint | Returns |
+|---|---|
+| `GET api/sites` | Sites and the months (`YYYYMM`) each has data for |
+| `GET api/<site>/summary?from=&to=` | Totals, monthly history and every report of the period (lists cut to their top 100) |
+| `GET api/<site>/list/<SECTION>?from=&to=&q=&only=ip&sort=&offset=&limit=` | One report in full, filtered and paged, e.g. `DOMAIN` (countries), `SIDER` (pages), `BROWSER` |
+| `GET api/<site>/ip/<host>` | One host: its monthly values and its requests from the raw logs |
+| `GET api/<site>/forecast?metric=&days=` | Daily forecast with a 95 % band |
+
+```sh
+curl -u admin 'https://stats.example.com/api/example.com/list/DOMAIN?from=202609&to=202611&limit=10'
+```
+
+The full description is the OpenAPI 3.1 document at `api/openapi.json`
+([`server/openapi.json`](server/openapi.json)); `/api-docs` shows it with
+[Scalar](https://github.com/scalar/scalar), including a "Test request" button.
+The page is part of the built interface and loads nothing from other servers
+(no fonts, telemetry, request proxy or AI agent of Scalar). `AWSTATS_API_DOCS=false`
+switches both off, `AWSTATS_API=false` the whole API; the interface needs the
+API, so it goes off with it.
 
 ## Development and tests
 

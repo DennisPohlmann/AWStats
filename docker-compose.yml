@@ -26,6 +26,11 @@ services:
       # Optional, for the IP search in the raw logs:
       # - ${AWSTATS_CONF:-/etc/awstats}:/etc/awstats:ro
       # - ${AWSTATS_LOGS:-/var/log/apache2}:${AWSTATS_LOGS:-/var/log/apache2}:ro
+    # Switches (defaults shown); see webui/README.md:
+    # environment:
+    #   AWSTATS_WEBUI: "true"
+    #   AWSTATS_API: "true"
+    #   AWSTATS_API_DOCS: "true"     # /api-docs and /api/openapi.json
     restart: unless-stopped
 
   updater:

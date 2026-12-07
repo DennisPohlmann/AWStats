@@ -105,3 +105,18 @@ test('list filters unresolved IP addresses and sends column sums', async () => {
   assert.ok(ips.rows.every(r => require('net').isIP(r.host)));
   assert.strictEqual(all.sum.pages, all.rows.reduce((a, r) => a + r.pages, 0));
 });
+
+test('HTTP: OpenAPI document, API docs page, read-only methods', async () => {
+  const { server } = require('../server/index.js');
+  await new Promise(r => server.listen(0, '127.0.0.1', r));
+  const base = `http://127.0.0.1:${server.address().port}`;
+  try {
+    const spec = await (await fetch(base + '/api/openapi.json')).json();
+    assert.match(spec.openapi, /^3\.1/);
+    for (const p of ['/sites', '/{site}/summary', '/{site}/list/{section}', '/{site}/ip/{host}', '/{site}/forecast']) assert.ok(spec.paths[p], p);
+    assert.strictEqual((await fetch(base + '/api/sites', { method: 'POST' })).status, 405);
+    const r = await fetch(base + '/api-docs/', { redirect: 'manual' });
+    assert.strictEqual(r.status, 301);
+    assert.strictEqual(r.headers.get('location'), '../api-docs');
+  } finally { server.close(); }
+});
