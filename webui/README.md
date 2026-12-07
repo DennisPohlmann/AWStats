@@ -10,6 +10,8 @@ web server logs ──► awstats -config=<site> (cron)        ──► data fi
                     raw logs (also .gz) ── only for the IP detail search ┘
 ```
 
+Screenshots of the interface, the API reference and the MCP server: [README.md](../README.md#screenshots).
+
 ## Features
 
 The interface has every report of the classic AWStats page, in the same

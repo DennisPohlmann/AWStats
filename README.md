@@ -43,6 +43,25 @@ Not supported (any more): `LogFormat` 2, 3 and 5, mail and ftp logs
 
 Details: [webui/README.md](webui/README.md).
 
+### Screenshots
+
+The images show the test data of `webui/testdata`.
+
+| | |
+|---|---|
+| ![Summary of a month](docs/screenshots/ui-1-summary.png) | ![Browsers and referrers](docs/screenshots/ui-2-browsers.png) |
+| Summary of the last month | Browsers and where visitors came from |
+| ![Days of the month in dark mode](docs/screenshots/ui-3-days-dark.png) | ![Forecast in German](docs/screenshots/ui-4-forecast-de.png) |
+| Days of the month, dark mode | Forecast, German interface |
+| ![The interface on a phone](docs/screenshots/ui-5-phone.png) | ![API reference](docs/screenshots/api-1-reference.png) |
+| On a phone | API reference at `/api-docs` |
+| ![An endpoint in the API reference](docs/screenshots/api-2-endpoint.png) | ![Test request in the API reference](docs/screenshots/api-3-test-request.png) |
+| One endpoint with parameters and an example answer | A test request from the API reference |
+| ![MCP Inspector connected](docs/screenshots/mcp-1-connected.png) | ![get_report over MCP](docs/screenshots/mcp-2-get-report.png) |
+| MCP Inspector connected over Streamable HTTP | The `get_report` tool |
+| ![get_summary over MCP](docs/screenshots/mcp-3-get-summary.png) |  |
+| The `get_summary` tool |  |
+
 ## Requirements
 
 - **Updater:** the `awstats` binary from the release (Linux amd64/arm64), or
