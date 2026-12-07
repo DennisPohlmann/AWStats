@@ -225,6 +225,30 @@ func TestGeoDownload(t *testing.T) {
 	}
 }
 
+// A new process (one run, no -every) with this month's file on disk downloads nothing.
+func TestGeoDownloadKeepsCurrentFile(t *testing.T) {
+	now := time.Date(2026, 12, 7, 12, 0, 0, 0, time.UTC)
+	var hits int
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		hits++
+		http.NotFound(w, r)
+	}))
+	defer srv.Close()
+	old := geoDownloadURL
+	geoDownloadURL = srv.URL + "/dbip-city-lite-%s.mmdb.gz"
+	defer func() { geoDownloadURL = old }()
+
+	path := filepath.Join(t.TempDir(), "city.mmdb")
+	if err := os.WriteFile(path, testMMDB(now.AddDate(0, 0, -6)), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	resetGeo(t, path, true)
+	geoRefresh(now)
+	if hits != 0 || geo.r == nil {
+		t.Errorf("%d requests, database opened: %v", hits, geo.r != nil)
+	}
+}
+
 // -geoipbackfill gives an old data file countries and cities from its hosts and leaves the
 // other sections as they were.
 func TestGeoBackfill(t *testing.T) {

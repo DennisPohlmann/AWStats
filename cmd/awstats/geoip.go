@@ -83,13 +83,13 @@ func geoRefresh(now time.Time) {
 	fmt.Printf("GeoIP database %s (%s, built %s)\n", geo.path, r.Metadata.DatabaseType, r.Metadata.BuildTime().UTC().Format("2006-01-02"))
 }
 
-// geoDownload fetches this month's file when the open one was built in an earlier month.
+// geoDownload fetches this month's file when the file there was built in an earlier month.
 // DB-IP publishes at the start of a month; until then (or after an error) it tries once a day.
 // Without any file it falls back to last month's.
 func geoDownload(now time.Time) error {
 	now = now.UTC()
 	month := now.Format("2006-01")
-	if geo.r != nil && geo.r.Metadata.BuildTime().UTC().Format("2006-01") >= month {
+	if geoBuiltMonth() >= month {
 		return nil
 	}
 	if now.Sub(geo.tried) < 24*time.Hour {
@@ -107,6 +107,20 @@ func geoDownload(now time.Time) error {
 		}
 	}
 	return err
+}
+
+// geoBuiltMonth is the build month (YYYY-MM) of the database file, also before it is opened,
+// so a run of its own (no -every) does not download the file again; "" without a usable file.
+func geoBuiltMonth() string {
+	r := geo.r
+	if r == nil {
+		var err error
+		if r, err = maxminddb.Open(geo.path); err != nil {
+			return ""
+		}
+		defer r.Close()
+	}
+	return r.Metadata.BuildTime().UTC().Format("2006-01")
 }
 
 func geoFetch(src string) error {
