@@ -23,7 +23,7 @@ order and under the same menu on the left, with a fresh design:
 - **Others:** web compression, miscellaneous, HTTP status codes and the pages behind 404 (and 400/403 when they occur), clusters.
 - **Hosts in detail:** a click on a host shows its monthly values from AWStats and every single request from the raw logs, rotated `.gz` files included.
 - **Forecast:** Holt-Winters with trend and weekly pattern, 14, 30 or 90 days ahead, with a 95 % band.
-- Periods: current month, last 3 or 12 months, all time, single years and months. Every page and report has its own URL (`?view=…`, `#…`).
+- Periods are picked like Grafana's time picker: first Month, Year or Time range, then a quick range (current month, last month, last 3 or 12 months; current year, last 3 years, all time), a single month or year, or any from–to range of months. Quick ranges follow the calendar, so a bookmarked "last 3 months" stays relative (`?period=3m`). Every page and report has its own URL (`?view=…`, `#…`).
 - English and German (the browser language decides, the switch in the header overrides it), light and dark mode, phone layout.
 - Several sites: every config with data files shows up in the site selector.
 - **API:** the read-only JSON API behind the interface, described as OpenAPI 3.1 and browsable at `/api-docs` (see [API](#api)).

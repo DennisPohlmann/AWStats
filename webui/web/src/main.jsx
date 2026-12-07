@@ -26,21 +26,71 @@ function useTheme() {
   return [theme, setTheme];
 }
 
-// Period presets from the months available for a site.
-function periods(months) {
-  if (!months?.length) return [];
-  const last = months[months.length - 1];
-  const back = k => months[Math.max(0, months.length - k)];
-  const years = [...new Set(months.map(m => m.slice(0, 4)))].reverse();
-  // ids carry a preset name so presets covering the same months stay distinct entries
-  return [
-    { id: `cur:${last}-${last}`, label: t('Current month ({month})', { month: ym(last) }) },
-    { id: `3m:${back(3)}-${last}`, label: t('Last 3 months') },
-    { id: `12m:${back(12)}-${last}`, label: t('Last 12 months') },
-    { id: `all:${months[0]}-${last}`, label: t('All time') },
-    ...years.map(y => ({ id: `y:${y}01-${y}12`, label: t('Year {year}', { year: y }) })),
-    ...[...months].reverse().map(m => ({ id: `m:${m}-${m}`, label: ym(m) })),
+// Report period, picked like Grafana's time picker: a kind (month, year, custom range) and a range
+// of that kind. Quick ranges follow the calendar, so a bookmarked "last 3 months" stays relative.
+const shift = (m, k) => new Date(Date.UTC(+m.slice(0, 4), +m.slice(4, 6) - 1 + k, 1)).toISOString().slice(0, 7).replace('-', '');
+const thisMonth = () => { const d = new Date(); return `${d.getFullYear()}${String(d.getMonth() + 1).padStart(2, '0')}`; };
+const span = (from, to) => (from === to ? ym(from) : `${ym(from)} – ${ym(to)}`);
+
+// Quick ranges and the single months or years with data, for the second dropdown.
+function choices(kind, months, now) {
+  const y = +now.slice(0, 4);
+  if (kind === 'month') return [
+    { id: 'cm', label: t('Current month'), from: now, to: now },
+    { id: 'lm', label: t('Last month'), from: shift(now, -1), to: shift(now, -1) },
+    { id: '3m', label: t('Last 3 months'), from: shift(now, -2), to: now },
+    { id: '12m', label: t('Last 12 months'), from: shift(now, -11), to: now },
+    ...[...months].reverse().map(m => ({ id: `m${m}`, label: ym(m), from: m, to: m, single: true })),
   ];
+  return [
+    { id: 'cy', label: t('Current year'), from: `${y}01`, to: `${y}12` },
+    { id: '3y', label: t('Last 3 years'), from: `${y - 2}01`, to: `${y}12` },
+    { id: 'all', label: t('All time'), from: months[0], to: months[months.length - 1] },
+    ...[...new Set(months.map(m => m.slice(0, 4)))].reverse().map(yy => ({ id: `y${yy}`, label: yy, from: `${yy}01`, to: `${yy}12`, single: true })),
+  ];
+}
+
+// The period in the URL (cm, 3m, y2025, m202610, r202601-202606, …); current month if unknown.
+function resolvePeriod(id, months, now) {
+  // ids of the earlier single dropdown: cur:…, 3m:…, 12m:…, all:…, y:YYYY01-…, m:YYYYMM-…
+  const old = /^(cur|3m|12m|all|y|m):(\d{4})(\d\d)-\d{6}$/.exec(id);
+  if (old) id = { cur: 'cm', y: `y${old[2]}`, m: `m${old[2]}${old[3]}` }[old[1]] || old[1];
+  const r = /^r(\d{6})-(\d{6})$/.exec(id);
+  if (r) { const [from, to] = [r[1], r[2]].sort(); return { kind: 'range', id: `r${from}-${to}`, from, to, label: span(from, to) }; }
+  for (const kind of ['month', 'year']) {
+    const c = choices(kind, months, now).find(c => c.id === id);
+    if (c) return { kind, ...c, label: c.single ? c.label : `${c.label} (${span(c.from, c.to)})` };
+  }
+  return resolvePeriod('cm', months, now);
+}
+
+function PeriodPicker({ months, period, set }) {
+  const now = thisMonth();
+  const list = period.kind === 'range' ? [] : choices(period.kind, months, now);
+  const opts = l => l.map(c => <option key={c.id} value={c.id}>{c.label}</option>);
+  const avail = [...new Set([...months, period.from, period.to])].sort().reverse();
+  const range = (from, to) => set(`r${[from, to].sort().join('-')}`);
+  return (
+    <div className="period" role="group" aria-label={t('Reported period')}>
+      <select aria-label={t('Period type')} value={period.kind}
+        onChange={e => set(e.target.value === 'month' ? 'cm' : e.target.value === 'year' ? 'cy' : `r${period.from}-${period.to}`)}>
+        <option value="month">{t('Month')}</option><option value="year">{t('Year')}</option><option value="range">{t('Time range')}</option>
+      </select>
+      {period.kind === 'range' ? (
+        <>
+          <select aria-label={t('From')} value={period.from} onChange={e => range(e.target.value, period.to)}>{avail.map(m => <option key={m} value={m}>{ym(m)}</option>)}</select>
+          <span className="muted" aria-hidden="true">–</span>
+          <select aria-label={t('To')} value={period.to} onChange={e => range(period.from, e.target.value)}>{avail.map(m => <option key={m} value={m}>{ym(m)}</option>)}</select>
+        </>
+      ) : (
+        <select aria-label={t('Period')} value={period.id} onChange={e => set(e.target.value)}>
+          <optgroup label={t('Quick ranges')}>{opts(list.filter(c => !c.single))}</optgroup>
+          <optgroup label={period.kind === 'month' ? t('Months') : t('Years')}>{opts(list.filter(c => c.single))}</optgroup>
+        </select>
+      )}
+      {period.kind !== 'range' && period.from !== period.to && <span className="muted span">{span(period.from, period.to)}</span>}
+    </div>
+  );
 }
 
 // Site, period and page live in the URL, so a view can be bookmarked or shared.
@@ -146,11 +196,9 @@ function App() {
   const siteNames = Object.keys(sites.data || {});
   const site = q.get('site') || store.get('site') || '';
   const activeSite = siteNames.includes(site) ? site : siteNames[0];
-  const ps = periods(sites.data?.[activeSite]);
-  const period = q.get('period') || '';
-  // After a site switch keep the same kind of period (e.g. "last 3 months") if the exact one does not exist there.
-  const activePeriod = ps.find(p => p.id === period) || ps.find(p => p.id.split(':')[0] === period.split(':')[0] && !/^[ym]$/.test(period.split(':')[0])) || ps[0];
-  const [from, to] = (activePeriod?.id || ':-').split(':')[1].split('-');
+  const months = sites.data?.[activeSite] || [];
+  const activePeriod = months.length ? resolvePeriod(q.get('period') || '', months, thisMonth()) : null;
+  const { from, to } = activePeriod || {};
   const view = q.get('view') || '';
   const summary = useApi(activeSite && activePeriod ? `api/${encodeURIComponent(activeSite)}/summary?from=${from}&to=${to}` : null);
   const d = summary.data;
@@ -202,11 +250,7 @@ function App() {
             <h1>{activeSite}</h1>
             {d && <span className="muted">{t('Last update')}: {date(d.general.LastUpdate)}</span>}
           </div>
-          <label className="field inline"><span>{t('Reported period')}</span>
-            <select value={activePeriod?.id || ''} onChange={e => update({ period: e.target.value })}>
-              {ps.map(p => <option key={p.id} value={p.id}>{p.label}</option>)}
-            </select>
-          </label>
+          {activePeriod && <PeriodPicker months={months} period={activePeriod} set={id => update({ period: id })} />}
           <div className="seg small" role="group" aria-label={t('Language')}>
             {LANGS.map(l => <button key={l.code} aria-pressed={currentLang() === l.code} title={l.name} onClick={() => { setLang(l.code); setLangTick(x => x + 1); }}>{l.code.toUpperCase()}</button>)}
           </div>
