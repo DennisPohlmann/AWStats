@@ -142,7 +142,19 @@ comment in `contrib/systemd/awstats-update.service`.
 Cities go into the section `PLUGIN_geoip2_city` of the data files, in the
 format of the `geoip2_city` plugin of `awstats.pl` (`CC_City_Region`), with
 pages, hits, bandwidth and last access. Only lines read after the database
-is set get a country from it; earlier months stay as they are.
+is set get a country from it. For the months before, recompute the
+countries and cities once from the hosts that every data file keeps:
+
+```sh
+awstats -all -geoipdb=/var/lib/awstats/dbip-city-lite.mmdb -geoipbackfill
+docker compose run --rm updater -all -geoipbackfill    # in the container
+```
+
+It rewrites only the countries and the cities of each data file and keeps
+the original as `<file>.bak` (the first time). The current database is used
+for all months, and IP addresses move: for old months the countries are
+mostly right, the cities often not. Hosts that were stored as DNS names keep
+the country of their top-level domain.
 
 ## Documentation
 
