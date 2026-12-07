@@ -344,10 +344,20 @@
           {
             "name": "sort",
             "in": "query",
-            "description": "Numeric column to sort by, descending, e.g. `hits` or `bandwidth`. Default: pages, else hits, count or visits.",
+            "description": "Column to sort by, e.g. `hits`, `bandwidth` or `label`: numbers by value, text alphabetically. Default: pages, else hits, count or visits.",
             "schema": {
               "type": "string",
               "pattern": "^[A-Za-z]{1,32}$"
+            }
+          },
+          {
+            "name": "order",
+            "in": "query",
+            "description": "Sort direction.",
+            "schema": {
+              "type": "string",
+              "enum": ["asc", "desc"],
+              "default": "desc"
             }
           },
           {
@@ -524,10 +534,20 @@
           {
             "name": "sort",
             "in": "query",
-            "description": "Numeric column to sort by, descending, e.g. `hits` or `bandwidth`. Default: pages, else hits, count or visits.",
+            "description": "Column to sort by, e.g. `hits`, `bandwidth` or `label`: numbers by value, text alphabetically. Default: pages, else hits, count or visits.",
             "schema": {
               "type": "string",
               "pattern": "^[A-Za-z]{1,32}$"
+            }
+          },
+          {
+            "name": "order",
+            "in": "query",
+            "description": "Sort direction.",
+            "schema": {
+              "type": "string",
+              "enum": ["asc", "desc"],
+              "default": "desc"
             }
           },
           {

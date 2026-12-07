@@ -1,7 +1,7 @@
 // The pages behind the "Full list", "Last visit", "Versions", "Unknown" … links of the classic menu.
 import { useEffect, useMemo, useState } from 'react';
 import { t, n, pct, bytes, date, ym, country } from './i18n.js';
-import { EChart, Table, MH, useApi, barOption, timeOption } from './ui.jsx';
+import { EChart, Table, MH, useApi, barOption, timeOption, sortRows } from './ui.jsx';
 import { Flag, OsIcon, BrowserIcon } from './icons.jsx';
 import { countryCols, hostCols, loginCols, robotCols, downloadCols, pageCols, seCols, refCols, phraseCols, families, DbIp } from './reports.jsx';
 
@@ -45,7 +45,7 @@ export function listFor(view, d) {
   const l = LISTS[view];
   if (l?.geo) {
     const section = Object.keys(d?.sections || {}).find(k => new RegExp(`^PLUGIN_geoip\\w*_${l.geo}`).test(k));
-    return { ...l, section, cols: s => [{ key: 'id', label: l.title(), render: geoName }, { key: 'pages', label: <MH k="pages">{t('Pages')}</MH>, num: true, fmt: n }, { key: 'hits', label: <MH k="hits">{t('Hits')}</MH>, num: true, fmt: n }, { key: '_p', label: t('Percent'), num: true, render: r => pct(r.hits, s.sum.hits) }, { key: 'bandwidth', label: <MH k="bandwidth">{t('Bandwidth')}</MH>, num: true, fmt: bytes }] };
+    return { ...l, section, cols: s => [{ key: 'id', label: l.title(), render: geoName }, { key: 'pages', label: <MH k="pages">{t('Pages')}</MH>, num: true, fmt: n }, { key: 'hits', label: <MH k="hits">{t('Hits')}</MH>, num: true, fmt: n }, { key: '_p', label: t('Percent'), num: true, sortKey: 'hits', render: r => pct(r.hits, s.sum.hits) }, { key: 'bandwidth', label: <MH k="bandwidth">{t('Bandwidth')}</MH>, num: true, fmt: bytes }] };
   }
   return l;
 }
@@ -61,12 +61,15 @@ export function FullList({ list, site, from, to, go }) {
   const [q, setQ] = useState('');
   const query = useDebounced(q.trim());
   const [offset, setOffset] = useState(0);
-  const [sort, setSort] = useState(list.sort || '');
+  const [sort, setSort] = useState(list.sort ? { key: list.sort, dir: -1 } : null);
   useEffect(() => setOffset(0), [query, sort, site, from, to]);
-  const url = list.section && `api/${encodeURIComponent(site)}/list/${list.section}?from=${from}&to=${to}&q=${encodeURIComponent(query)}&offset=${offset}&limit=${PAGE}${sort ? `&sort=${sort}` : ''}${list.only ? `&only=${list.only}` : ''}`;
+  const cols0 = list.cols(s4({}, []));
+  const field = c => c.sortKey || (!c.sortVal && !c.key.startsWith('_') && c.key); // the row field the server sorts by
+  const by = sort && field(cols0.find(c => c.key === sort.key) || {});
+  const url = list.section && `api/${encodeURIComponent(site)}/list/${list.section}?from=${from}&to=${to}&q=${encodeURIComponent(query)}&offset=${offset}&limit=${PAGE}${by ? `&sort=${by}&order=${sort.dir > 0 ? 'asc' : 'desc'}` : ''}${list.only ? `&only=${list.only}` : ''}`;
   const r = useApi(url);
   const total = r.data?.total || 0;
-  const cols = useMemo(() => list.cols(s4(r.data?.sum, r.data?.rows || [])).map(c => ({ ...c, nosort: c.nosort || !c.num || c.key.startsWith('_') })), [list, r.data]);
+  const cols = useMemo(() => list.cols(s4(r.data?.sum, r.data?.rows || [])).map(c => ({ ...c, nosort: c.nosort || !field(c) })), [list, r.data]);
   const fullHost = list.host && /^(\d{1,3}\.){3}\d{1,3}$|^[0-9a-f]*:[0-9a-f:]+$|^[a-z0-9-]+(\.[a-z0-9-]+)*\.[a-z]{2,}$/i.test(q.trim()); // the log search matches whole IPs/hosts only
   return (
     <>
@@ -78,7 +81,8 @@ export function FullList({ list, site, from, to, go }) {
       {r.error && <p className="error">{r.error.message}</p>}
       {!list.section ? <p className="empty">{t('No data for this period.')}</p> : (
         <div className={r.loading ? 'loading' : ''}>
-          <ServerSortTable rows={r.data?.rows} cols={cols} sort={sort} setSort={setSort} onRow={list.host ? row => go('host', { host: row.host }) : undefined} />
+          <Table rows={r.data?.rows} cols={cols} sort={sort || { key: cols.find(c => c.num && !c.nosort)?.key, dir: -1 }} onSort={setSort}
+            keyFn={(x, i) => Object.values(x)[0] + i} onRow={list.host ? row => go('host', { host: row.host }) : undefined} />
         </div>
       )}
       {total > PAGE && (
@@ -93,12 +97,6 @@ export function FullList({ list, site, from, to, go }) {
   );
 }
 
-// Table whose numeric headers sort on the server (descending), since only one page is loaded.
-function ServerSortTable({ rows, cols, sort, setSort, onRow }) {
-  const head = cols.map(c => (c.nosort ? c : { ...c, label: <button className="th" onClick={() => setSort(c.key)} aria-pressed={sort === c.key || (!sort && c === cols.find(x => !x.nosort))}>{c.label}{sort === c.key ? ' ▼' : ''}</button> }));
-  return <Table sortable={false} rows={rows} cols={head} onRow={onRow} keyFn={(r, i) => Object.values(r)[0] + i} />;
-}
-
 // All OS or browser versions under their families ("Versions" pages).
 export function Versions({ kind, site, from, to }) {
   const section = kind === 'os' ? 'OS' : 'BROWSER';
@@ -106,20 +104,23 @@ export function Versions({ kind, site, from, to }) {
   const rows = r.data?.rows || [];
   const sum = r.data?.sum || {};
   const Icon = kind === 'os' ? OsIcon : BrowserIcon;
-  const flat = families(rows, kind).flatMap(f => {
-    const members = rows.filter(x => (x.family || x.id) === f.id).sort((a, b) => b.pages - a.pages || b.hits - a.hits);
+  const [sort, setSort] = useState(null);
+  const cols = [
+    { key: 'label', label: kind === 'os' ? t('Operating Systems') : t('Browsers'), render: x => (x._fam
+      ? <span className="named fam"><Icon id={x.id} name={x.label} /><b>{x.label}</b></span>
+      : <span className={`named ${x.family ? 'ver' : ''}`}><Icon id={x.id} name={x.label} />{x.label}</span>) },
+    ...(kind === 'browser' ? [{ key: 'grabber', label: t('Grabber'), render: x => (x._fam ? '' : x.grabber ? t('Yes') : t('No')) }] : []),
+    { key: 'pages', label: <MH k="pages">{t('Pages')}</MH>, num: true, render: x => (x._fam ? <b>{n(x.pages)}</b> : n(x.pages)) }, { key: 'pp', label: t('Percent'), num: true, sortKey: 'pages', render: x => pct(x.pages, sum.pages) },
+    { key: 'hits', label: <MH k="hits">{t('Hits')}</MH>, num: true, render: x => (x._fam ? <b>{n(x.hits)}</b> : n(x.hits)) }, { key: 'hp', label: t('Percent'), num: true, sortKey: 'hits', render: x => pct(x.hits, sum.hits) }];
+  // sorts the families, and the versions within each family, so they stay grouped
+  const flat = sortRows(families(rows, kind), cols, sort).flatMap(f => {
+    const members = sortRows(rows.filter(x => (x.family || x.id) === f.id).sort((a, b) => b.pages - a.pages || b.hits - a.hits), cols, sort);
     return f.members > 1 || members[0]?.family ? [{ ...f, _fam: true }, ...members] : members;
   });
   return (
     <>
       {r.error && <p className="error">{r.error.message}</p>}
-      <Table sortable={false} rows={flat} keyFn={(x, i) => (x._fam ? 'f-' : '') + x.id + i} cols={[
-        { key: 'label', label: kind === 'os' ? t('Operating Systems') : t('Browsers'), render: x => (x._fam
-          ? <span className="named fam"><Icon id={x.id} name={x.label} /><b>{x.label}</b></span>
-          : <span className={`named ${x.family ? 'ver' : ''}`}><Icon id={x.id} name={x.label} />{x.label}</span>) },
-        ...(kind === 'browser' ? [{ key: 'grabber', label: t('Grabber'), render: x => (x._fam ? '' : x.grabber ? t('Yes') : t('No')) }] : []),
-        { key: 'pages', label: <MH k="pages">{t('Pages')}</MH>, num: true, render: x => (x._fam ? <b>{n(x.pages)}</b> : n(x.pages)) }, { key: 'pp', label: t('Percent'), num: true, render: x => pct(x.pages, sum.pages) },
-        { key: 'hits', label: <MH k="hits">{t('Hits')}</MH>, num: true, render: x => (x._fam ? <b>{n(x.hits)}</b> : n(x.hits)) }, { key: 'hp', label: t('Percent'), num: true, render: x => pct(x.hits, sum.hits) }]} />
+      <Table rows={flat} keyFn={(x, i) => (x._fam ? 'f-' : '') + x.id + i} cols={cols} sort={sort} onSort={setSort} />
     </>
   );
 }

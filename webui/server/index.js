@@ -105,6 +105,15 @@ function aggregate(months) {
 
 const METRICS = ['unique', 'visits', 'pages', 'hits', 'bandwidth', 'count'];
 const SORT_COL = r => r.pages ?? r.hits ?? r.count ?? r.visits ?? 0;
+// Row order for ?sort=&order=: numbers by value, text alphabetically; descending unless order=asc.
+const byColumn = (col, order) => {
+  const dir = order === 'asc' ? 1 : -1;
+  const val = col ? r => r[col] : SORT_COL;
+  return (a, b) => {
+    const x = val(a), y = val(b);
+    return dir * (typeof x === 'number' || typeof y === 'number' ? (+x || 0) - (+y || 0) : String(x ?? '').localeCompare(String(y ?? ''), 'en', { numeric: true }));
+  };
+};
 const UNSORTED = new Set(['DAY', 'TIME', 'SESSION', 'FILESIZE', 'REQUESTTIME', 'ORIGIN', 'MISC']);
 const TOP = 100;
 
@@ -174,15 +183,15 @@ function httpError(status, message) { return Object.assign(new Error(message), {
 const PARAMS = {
   from: [/^\d{6}$/, 'from/to must be YYYYMM'], to: [/^\d{6}$/, 'from/to must be YYYYMM'],
   q: [/^[^\0]{0,255}$/, 'q must be at most 255 characters'], only: [/^ip$/, 'only must be ip'],
-  sort: [/^[A-Za-z]{1,32}$/, 'bad sort column'], offset: [/^\d{1,7}$/, 'offset must be 0 to 9999999'],
+  sort: [/^[A-Za-z]{1,32}$/, 'bad sort column'], order: [/^(asc|desc)$/, 'order must be asc or desc'], offset: [/^\d{1,7}$/, 'offset must be 0 to 9999999'],
   limit: [/^(1000|[1-9]\d{0,2})$/, 'limit must be 1 to 1000'], days: [/^(36[0-5]|3[0-5]\d|[12]\d\d|[1-9]\d?)$/, 'days must be 1 to 365'],
   metric: [/^(visits|pages|hits|bandwidth)$/, 'bad metric'],
   period: [/^(cm|lm|3m|12m|cy|3y|all|y\d{4}|m\d{6}|r\d{6}-\d{6})$/, 'period must be cm, lm, 3m, 12m, cy, 3y, all, yYYYY, mYYYYMM or rYYYYMM-YYYYMM'],
 };
 const RANGE = ['period', 'from', 'to'];
 const ENDPOINTS = { // action: [path segments, query parameters]
-  sites: [1, []], summary: [2, RANGE], list: [3, [...RANGE, 'q', 'only', 'sort', 'offset', 'limit']],
-  report: [3, [...RANGE, 'q', 'sort', 'offset', 'limit']], reports: [2, RANGE],
+  sites: [1, []], summary: [2, RANGE], list: [3, [...RANGE, 'q', 'only', 'sort', 'order', 'offset', 'limit']],
+  report: [3, [...RANGE, 'q', 'sort', 'order', 'offset', 'limit']], reports: [2, RANGE],
   forecast: [2, [...RANGE, 'metric', 'days']], ip: [3, RANGE],
 };
 function checkRequest(parts, q) {
@@ -228,7 +237,7 @@ async function api(parts, q) {
     let rows = sections[arg] || [];
     if (needle) rows = rows.filter(r => Object.values(r).some(v => String(v).toLowerCase().includes(needle)));
     if (q.get('only') === 'ip') rows = rows.filter(r => net.isIP(String(Object.values(r)[0])) !== 0); // unresolved IP addresses
-    rows = [...rows].sort(sort ? (a, b) => (+b[sort] || 0) - (+a[sort] || 0) : (a, b) => SORT_COL(b) - SORT_COL(a));
+    rows = [...rows].sort(byColumn(sort, q.get('order')));
     const offset = +q.get('offset') || 0, limit = +q.get('limit') || 50;
     const sum = {}; // column sums over the whole section, for percentages
     for (const r of sections[arg] || []) for (const [k, v] of Object.entries(r)) if (typeof v === 'number' && !MAX_KEYS.includes(k)) sum[k] = (sum[k] || 0) + v;
@@ -247,7 +256,7 @@ async function api(parts, q) {
     const needle = (q.get('q') || '').toLowerCase();
     if (needle) rows = rows.filter(r => Object.values(r).some(v => String(v).toLowerCase().includes(needle)));
     const sort = q.get('sort') || def.sort;
-    if (sort || !def.ordered) rows = [...rows].sort(sort ? (a, b) => (+b[sort] || 0) - (+a[sort] || 0) : (a, b) => SORT_COL(b) - SORT_COL(a));
+    if (sort || !def.ordered) rows = [...rows].sort(byColumn(sort, q.get('order')));
     const offset = +q.get('offset') || 0, limit = +q.get('limit') || 50, total = rows.length;
     rows = rows.slice(offset, offset + limit).map(r => {
       const percent = {};

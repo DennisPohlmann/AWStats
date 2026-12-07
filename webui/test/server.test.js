@@ -68,11 +68,24 @@ test('input validation', async () => {
   await assert.rejects(api(['apache', 'list', 'DAY'], q('limit=0')), /limit/);
   await assert.rejects(api(['apache', 'list', 'DAY'], q('limit=1001')), /limit/);
   await assert.rejects(api(['apache', 'list', 'DAY'], q('offset=-1')), /offset/);
+  await assert.rejects(api(['apache', 'list', 'DAY'], q('order=up')), /order/);
   await assert.rejects(api(['apache', 'forecast'], q('days=366')), /days/);
   await assert.rejects(api(['apache', 'forecast'], q('metric=x')), /metric/);
   await assert.rejects(api(['sites', 'x'], q('')), /unknown endpoint/);
   await assert.rejects(api(['apache', 'summary', 'x'], q('')), /unknown endpoint/);
   assert.strictEqual((await api(['apache', 'list', 'DAY'], q('limit=1000&offset=0&q=&sort=hits'))).rows.length > 0, true);
+});
+
+test('lists sort by any column in both directions', async () => {
+  const col = async (qs, k) => (await api(['apache', 'list', 'VISITOR'], q(`limit=1000&${qs}`))).rows.map(r => r[k]);
+  const asc = (a, cmp) => a.every((v, i) => !i || cmp(a[i - 1], v) <= 0);
+  const num = (x, y) => x - y, txt = (x, y) => x.localeCompare(y, 'en', { numeric: true });
+  assert.ok(asc(await col('sort=hits&order=asc', 'hits'), num));
+  assert.ok(asc((await col('sort=hits', 'hits')).reverse(), num));
+  assert.ok(asc(await col('sort=host&order=asc', 'host'), txt));
+  assert.ok(asc((await col('sort=host&order=desc', 'host')).reverse(), txt));
+  const r = (await api(['apache', 'report', 'browsers'], q('sort=label&order=asc'))).rows.map(x => x.label);
+  assert.ok(asc(r, txt));
 });
 
 test('forecast follows a weekly pattern with trend', () => {

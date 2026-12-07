@@ -3,7 +3,7 @@ import * as echarts from 'echarts/core';
 import { LineChart, BarChart, PieChart, MapChart } from 'echarts/charts';
 import { GridComponent, TooltipComponent, LegendComponent, DataZoomComponent, TitleComponent, GeoComponent, VisualMapComponent } from 'echarts/components';
 import { CanvasRenderer } from 'echarts/renderers';
-import { t, n, pct } from './i18n.js';
+import { t, n, pct, currentLang } from './i18n.js';
 
 echarts.use([LineChart, BarChart, PieChart, MapChart, TitleComponent, GridComponent, TooltipComponent, LegendComponent, DataZoomComponent, GeoComponent, VisualMapComponent, CanvasRenderer]);
 export { echarts };
@@ -18,7 +18,7 @@ export function css() {
   return {
     ink: v('--ink'), ink2: v('--ink-2'), muted: v('--muted'), grid: v('--grid'), axis: v('--axis'), surface: v('--surface'), other: v('--other'),
     series: ['--s1', '--s2', '--s3', '--s4', '--s5'].map(v), m: Object.fromEntries(METRIC_KEYS.map(k => [k, v(`--m-${k}`)])),
-    mapLow: v('--map-low'), mapHigh: v('--map-high'), mapNone: v('--map-none'), weekend: v('--weekend'),
+    mapRamp: v('--map-ramp').split(/\s*,\s*/), mapNone: v('--map-none'), weekend: v('--weekend'),
   };
 }
 // On touch screens one-finger drags must scroll the page, so charts do not pan or zoom on drag there.
@@ -140,44 +140,56 @@ export function donutOption(c, rows, { label = r => r.label || r.id, value = r =
 }
 
 // World map: countries shaded from light (few) to dark (many).
+// Colors follow the logarithm of the value, so one big country does not wash out all others.
 export function mapOption(c, { data, name, fmt = n }) {
-  const max = Math.max(1, ...data.map(d => d.value));
+  const vals = data.map(d => d.value), lo = Math.min(...vals, 1e15), hi = Math.max(...vals, 1);
+  const max = Math.log10(hi), min = Math.min(Math.log10(Math.max(lo, 1)), max - 1);
   return { baseOption: {
-    tooltip: { ...tooltipBase(c), trigger: 'item', formatter: p => (p.data ? `<b>${esc(fmt(p.data.value))}</b> <span style="color:${c.ink2}">${esc(name)}</span><div style="color:${c.muted}">${esc(p.data.label)}</div>` : '') },
-    visualMap: { min: 0, max, left: 8, bottom: 8, calculable: false, itemWidth: 10, itemHeight: 90, text: [fmt(max), '0'], textStyle: { color: c.muted }, inRange: { color: [c.mapLow, c.mapHigh] } },
+    tooltip: { ...tooltipBase(c), trigger: 'item', formatter: p => (p.data ? `<b>${esc(fmt(p.data.raw))}</b> <span style="color:${c.ink2}">${esc(name)}</span><div style="color:${c.muted}">${esc(p.data.label)}</div>` : '') },
+    visualMap: { min, max, left: 8, bottom: 8, calculable: false, itemWidth: 10, itemHeight: 90, text: [fmt(hi), fmt(Math.round(10 ** min))], textStyle: { color: c.muted }, inRange: { color: c.mapRamp } },
     series: [{
       type: 'map', map: 'world', roam: !touch, zoom: 1.15, top: 8, bottom: 8, scaleLimit: { min: 1, max: 8 }, selectedMode: false,
       itemStyle: { areaColor: c.mapNone, borderColor: c.surface, borderWidth: 0.6 },
       emphasis: { label: { show: false }, itemStyle: { areaColor: c.m.pages, borderColor: c.surface } },
-      data,
+      data: data.map(d => ({ ...d, raw: d.value, value: Math.log10(d.value) })),
     }],
   },
   media: [{ query: { maxWidth: 520 }, option: { visualMap: { itemHeight: 60, itemWidth: 8 } } }] };
 }
 
 // ---- tables -----------------------------------------------------------------------------------
-// cols: [{ key, label, num?, fmt?, render?, wrap?, cls? }]; foot: rows appended below (totals, "Others")
-export function Table({ rows, cols, onRow, initialSort, keyFn = (r, i) => i, max, foot, sortable = true, empty }) {
-  const [sort, setSort] = useState(initialSort || null);
-  let list = rows || [];
-  if (sort && sortable) {
-    const { key, dir } = sort;
-    list = [...list].sort((a, b) => {
-      const x = a[key], y = b[key];
-      return (typeof x === 'number' && typeof y === 'number' ? x - y : String(x ?? '').localeCompare(String(y ?? ''))) * dir;
-    });
-  }
+// cols: [{ key, label, num?, fmt?, render?, wrap?, cls?, nosort?, sortKey?, sortVal? }]; foot: rows appended below (totals, "Others").
+// A header click sorts by r[sortKey || key] (or sortVal(r)); numbers start descending, text ascending, a second click turns it.
+// With onSort the parent sorts the rows (server lists, split or grouped tables) and the table only shows the headers.
+export const canSort = c => !c.nosort && c.label !== '';
+export function sortRows(rows, cols, sort) {
+  const c = sort && cols.find(x => x.key === sort.key);
+  if (!c) return rows;
+  const val = c.sortVal || (r => r[c.sortKey || c.key]);
+  const coll = new Intl.Collator(currentLang(), { numeric: true });
+  return [...rows].sort((a, b) => {
+    const x = val(a), y = val(b);
+    return sort.dir * (typeof x === 'number' || typeof y === 'number' ? (+x || 0) - (+y || 0) : coll.compare(String(x ?? ''), String(y ?? '')));
+  });
+}
+export function Table({ rows, cols, onRow, initialSort, sort: given, onSort, keyFn = (r, i) => i, max, foot, empty }) {
+  const [own, setOwn] = useState(initialSort || null);
+  const sort = onSort ? given : own;
+  let list = onSort ? rows || [] : sortRows(rows || [], cols, own);
   if (max) list = list.slice(0, max);
   if (!list.length) return <p className="empty">{empty || t('No data for this period.')}</p>;
   const cell = (c, r) => (c.render ? c.render(r) : c.fmt ? c.fmt(r[c.key], r) : r[c.key]);
+  const by = c => (onSort || setOwn)({ key: c.key, dir: sort?.key === c.key ? -sort.dir : c.num ? -1 : 1 });
   return (
     <div className="tablewrap">
       <table>
-        <thead><tr>{cols.map(c => (
-          <th key={c.key} className={`${c.num ? 'num' : ''} ${c.cls || ''}`} aria-sort={sortable ? (sort?.key === c.key ? (sort.dir > 0 ? 'ascending' : 'descending') : 'none') : undefined}
-            onClick={sortable && !c.nosort ? () => setSort(s => ({ key: c.key, dir: s?.key === c.key ? -s.dir : c.num ? -1 : 1 })) : undefined}>
-            {c.label}{sortable && sort?.key === c.key ? (sort.dir > 0 ? ' ▲' : ' ▼') : ''}
-          </th>))}</tr></thead>
+        <thead><tr>{cols.map(c => {
+          const dir = sort?.key === c.key ? sort.dir : 0;
+          return (
+            <th key={c.key} className={`${c.num ? 'num' : ''} ${c.cls || ''}`} aria-sort={dir > 0 ? 'ascending' : dir < 0 ? 'descending' : undefined}>
+              {canSort(c) ? <button type="button" className={`sort${dir ? ' on' : ''}`} onClick={() => by(c)}>{c.label}<span className="arrow" aria-hidden="true">{dir > 0 ? '▲' : dir < 0 ? '▼' : '↕'}</span></button> : c.label}
+            </th>);
+        })}</tr></thead>
         <tbody>{list.map((r, i) => (
           <tr key={keyFn(r, i)} className={onRow ? 'click' : ''} onClick={onRow ? () => onRow(r) : undefined}
             tabIndex={onRow ? 0 : undefined} onKeyDown={onRow ? e => e.key === 'Enter' && onRow(r) : undefined}>

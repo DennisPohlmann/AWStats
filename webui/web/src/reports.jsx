@@ -1,7 +1,7 @@
 // The reports of the main page, in the order and with the content of the classic AWStats page.
-import { lazy, Suspense, useMemo } from 'react';
+import { lazy, Suspense, useMemo, useState } from 'react';
 import { t, n, dec, pct, bytes, date, ym, monthShort, weekday, dayLabel, country } from './i18n.js';
-import { EChart, Table, Bars, Section, MH, maxOf, metricBarsOption, donutOption, barOption } from './ui.jsx';
+import { EChart, Table, Bars, Section, MH, maxOf, sortRows, metricBarsOption, donutOption, barOption } from './ui.jsx';
 import { Flag, OsIcon, BrowserIcon } from './icons.jsx';
 
 const WorldMap = lazy(() => import('./worldmap.jsx'));
@@ -20,9 +20,9 @@ function othersRow(s, shown, keys) {
   for (const k of keys) { r[k] = sumOf(s, k) - shown.reduce((a, x) => a + (x[k] || 0), 0); if (r[k] > 0) any = true; }
   return totalOf(s) > shown.length && any ? r : null;
 }
-const nameCol = (label, render) => ({ key: '_name', label, nosort: true, render: r => (r._cls ? <span className="muted">{r._label}</span> : render(r)) });
+const nameCol = (label, render, sortKey, sortVal) => ({ key: '_name', label, sortKey, sortVal, render: r => (r._cls ? <span className="muted">{r._label}</span> : render(r)) });
 const metric = (k, label, fmt = n) => ({ key: k, label: <MH k={k}>{label}</MH>, num: true, fmt: v => (v ? fmt(v) : '') });
-const share = (k, total) => ({ key: `_p${k}`, label: t('Percent'), num: true, cls: 'pct', render: r => (r[k] ? pct(r[k], total) : '') });
+const share = (k, total) => ({ key: `_p${k}`, label: t('Percent'), num: true, cls: 'pct', sortKey: k, render: r => (r[k] ? pct(r[k], total) : '') });
 const barsCol = (keys, max) => ({ key: '_bars', label: '', cls: 'barcell', nosort: true, render: r => (r._cls ? null : <Bars r={r} keys={keys} max={max} />) });
 const when = v => (v ? date(v) : '');
 
@@ -81,7 +81,7 @@ export function MonthlyHistory({ d, c }) {
   return (
     <Section id="month" title={t('Monthly history')}>
       <EChart label={t('Monthly history')} option={metricBarsOption(c, { x: rows.map(r => (rows.length > 12 ? ym(r.ym) : monthShort(r.ym))), rows, metrics, zoom: rows.length > 24 })} />
-      <Table sortable={false} rows={rows} keyFn={r => r.ym} cols={[
+      <Table rows={rows} keyFn={r => r.ym} cols={[
         { key: 'ym', label: t('Month'), fmt: ym }, metric('unique', t('Unique visitors')), metric('visits', t('Number of visits')),
         metric('pages', t('Pages')), metric('hits', t('Hits')), metric('bandwidth', t('Bandwidth'), bytes)]}
         foot={[{ _cls: 'total', _label: t('Total'), unique: tot('unique'), visits: tot('visits'), pages: tot('pages'), hits: tot('hits'), bandwidth: tot('bandwidth') }]} />
@@ -102,7 +102,7 @@ export function DaysOfMonth({ d, c }) {
   const tot = k => days.reduce((a, r) => a + (r[k] || 0), 0);
   const long = days.length > 62;
   const table = (
-    <Table sortable={false} rows={[...days].reverse()} keyFn={r => r.date} cols={[
+    <Table rows={[...days].reverse()} keyFn={r => r.date} cols={[
       { key: 'date', label: t('Day'), render: r => <span className={dow(r.date) >= 5 ? 'weekend' : ''}>{weekday(dow(r.date))} {date(r.date, false)}</span> },
       metric('visits', t('Number of visits')), metric('pages', t('Pages')), metric('hits', t('Hits')), metric('bandwidth', t('Bandwidth'), bytes)]}
       foot={[{ _cls: 'avg', _label: t('Average'), visits: avg('visits'), pages: avg('pages'), hits: avg('hits'), bandwidth: avg('bandwidth') },
@@ -126,7 +126,7 @@ export function DaysOfWeek({ d, c }) {
   return (
     <Section id="daysofweek" title={t('Days of week')} sub={t('Average per day of week')}>
       <EChart label={t('Days of week')} option={metricBarsOption(c, { x: rows.map(r => weekday(r.i)), rows, metrics, mark: i => i >= 5 })} />
-      <Table sortable={false} rows={rows} keyFn={r => r.i} cols={[
+      <Table rows={rows} keyFn={r => r.i} cols={[
         { key: 'i', label: t('Day'), render: r => <span className={r.i >= 5 ? 'weekend' : ''}>{weekday(r.i, 'long')}</span> },
         metric('pages', t('Pages')), metric('hits', t('Hits')), metric('bandwidth', t('Bandwidth'), bytes)]} />
     </Section>
@@ -137,12 +137,14 @@ export function Hours({ d, c }) {
   const rows = rowsOf(d.sections.TIME).map(r => ({ ...r, h: `${String(r.hour).padStart(2, '0')}:00` }));
   const metrics = M4().slice(1);
   const cols = [{ key: 'h', label: t('Hour') }, metric('pages', t('Pages')), metric('hits', t('Hits')), metric('bandwidth', t('Bandwidth'), bytes)];
+  const [sort, setSort] = useState(null); // one order over both halves
+  const sorted = sortRows(rows, cols, sort);
   return (
     <Section id="hours" title={t('Hours')} sub={t('Server time')}>
       <EChart label={t('Hours')} option={metricBarsOption(c, { x: rows.map(r => String(r.hour).padStart(2, '0')), rows, metrics })} />
       <div className="split">
-        <Table sortable={false} rows={rows.slice(0, 12)} keyFn={r => r.hour} cols={cols} />
-        <Table sortable={false} rows={rows.slice(12)} keyFn={r => r.hour} cols={cols} />
+        <Table rows={sorted.slice(0, 12)} keyFn={r => r.hour} cols={cols} sort={sort} onSort={setSort} />
+        <Table rows={sorted.slice(12)} keyFn={r => r.hour} cols={cols} sort={sort} onSort={setSort} />
       </div>
     </Section>
   );
@@ -153,7 +155,7 @@ export function Hours({ d, c }) {
 export const DbIp = () => <p className="credit"><a href="https://db-ip.com" target="_blank" rel="noopener">IP Geolocation by DB-IP</a></p>;
 
 export const countryCols = (s, max) => [
-  nameCol(t('Countries'), r => <span className="named"><Flag id={r.id} />{country(r.id, r.label)}</span>),
+  nameCol(t('Countries'), r => <span className="named"><Flag id={r.id} />{country(r.id, r.label)}</span>, 'label', r => country(r.id, r.label)),
   { key: 'id', label: t('Code'), cls: 'code', render: r => (r._cls ? '' : r.id) },
   metric('pages', t('Pages')), share('pages', sumOf(s, 'pages')), metric('hits', t('Hits')), share('hits', sumOf(s, 'hits')),
   metric('bandwidth', t('Bandwidth'), bytes), barsCol(['pages', 'hits', 'bandwidth'], max),
@@ -168,14 +170,14 @@ export function Countries({ d, c, go }) {
     <Section id="countries" title={t('Visitors domains/countries')}
       links={[{ label: t('Full list'), onClick: () => go('alldomains') }, ...geo.map(k => ({ label: /city/.test(k) ? t('Cities') : t('Regions'), onClick: () => go(/city/.test(k) ? 'cities' : 'regions') }))]}>
       <Suspense fallback={<div className="chart map" />}><WorldMap rows={rowsOf(s)} c={c} /></Suspense>
-      <Table sortable={false} rows={top} keyFn={r => r.id} cols={countryCols(s, max)} foot={[othersRow(s, top, ['pages', 'hits', 'bandwidth'])].filter(Boolean)} />
+      <Table rows={top} keyFn={r => r.id} cols={countryCols(s, max)} foot={[othersRow(s, top, ['pages', 'hits', 'bandwidth'])].filter(Boolean)} />
       {geo.length > 0 && <DbIp />}
     </Section>
   );
 }
 
 export const hostCols = max => [
-  nameCol(t('Hosts'), r => <span className="mono">{r.host}</span>),
+  nameCol(t('Hosts'), r => <span className="mono">{r.host}</span>, 'host'),
   metric('pages', t('Pages')), metric('hits', t('Hits')), metric('bandwidth', t('Bandwidth'), bytes),
   { key: 'lastVisit', label: t('Last visit'), fmt: when }, ...(max ? [barsCol(['pages', 'hits', 'bandwidth'], max)] : []),
 ];
@@ -189,14 +191,14 @@ export function Hosts({ d, go }) {
     <Section id="visitors" title={t('Hosts')}
       links={[{ label: t('Full list'), onClick: () => go('allhosts') }, { label: t('Last visit'), onClick: () => go('lasthosts') }, { label: t('Unresolved IP Address'), onClick: () => go('unknownip') }]}
       sub={t('{known} known, {unknown} unknown (unresolved IP) · {unique} unique visitors', { known: n(g.MonthHostsKnown), unknown: n(g.MonthHostsUnknown), unique: n(g.TotalUnique ?? g.DistinctHosts) })}>
-      <Table sortable={false} rows={top} keyFn={r => r.host} onRow={r => go('host', { host: r.host })} cols={hostCols(max)}
+      <Table rows={top} keyFn={r => r.host} onRow={r => go('host', { host: r.host })} cols={hostCols(max)}
         foot={[othersRow(s, top, ['pages', 'hits', 'bandwidth'])].filter(Boolean)} />
     </Section>
   );
 }
 
 export const loginCols = max => [
-  nameCol(t('Authenticated users'), r => r.id), metric('pages', t('Pages')), metric('hits', t('Hits')), metric('bandwidth', t('Bandwidth'), bytes),
+  nameCol(t('Authenticated users'), r => r.id, 'id'), metric('pages', t('Pages')), metric('hits', t('Hits')), metric('bandwidth', t('Bandwidth'), bytes),
   { key: 'lastVisit', label: t('Last visit'), fmt: when }, ...(max ? [barsCol(['pages', 'hits', 'bandwidth'], max)] : []),
 ];
 export function Logins({ d, go }) {
@@ -204,13 +206,13 @@ export function Logins({ d, go }) {
   const top = rowsOf(s).slice(0, TOP);
   return (
     <Section id="logins" title={t('Authenticated users')} links={[{ label: t('Full list'), onClick: () => go('alllogins') }, { label: t('Last visit'), onClick: () => go('lastlogins') }]}>
-      <Table sortable={false} rows={top} keyFn={r => r.id} cols={loginCols(maxOf(top, ['pages', 'hits', 'bandwidth']))} foot={[othersRow(s, top, ['pages', 'hits', 'bandwidth'])].filter(Boolean)} />
+      <Table rows={top} keyFn={r => r.id} cols={loginCols(maxOf(top, ['pages', 'hits', 'bandwidth']))} foot={[othersRow(s, top, ['pages', 'hits', 'bandwidth'])].filter(Boolean)} />
     </Section>
   );
 }
 
 export const robotCols = (s, max) => [
-  nameCol(t('Robots/Spiders visitors'), r => r.label),
+  nameCol(t('Robots/Spiders visitors'), r => r.label, 'label'),
   { key: 'hits', label: <MH k="hits">{t('Hits')}</MH>, num: true, render: r => <>{n(r.hits)}{r.robotsTxtHits ? <span className="muted"> +{n(r.robotsTxtHits)}</span> : ''}</> },
   share('hits', sumOf(s, 'hits')), metric('bandwidth', t('Bandwidth'), bytes), { key: 'lastVisit', label: t('Last visit'), fmt: when },
   ...(max ? [barsCol(['hits', 'bandwidth'], max)] : []),
@@ -221,7 +223,7 @@ export function Robots({ d, go }) {
   return (
     <Section id="robots" title={t('Robots/Spiders visitors')} links={[{ label: t('Full list'), onClick: () => go('allrobots') }, { label: t('Last visit'), onClick: () => go('lastrobots') }]}
       sub={t('{count} different robots', { count: n(totalOf(s)) })}>
-      <Table sortable={false} rows={top} keyFn={r => r.id} cols={robotCols(s, maxOf(top, ['hits', 'bandwidth']))} foot={[othersRow(s, top, ['hits', 'bandwidth'])].filter(Boolean)} />
+      <Table rows={top} keyFn={r => r.id} cols={robotCols(s, maxOf(top, ['hits', 'bandwidth']))} foot={[othersRow(s, top, ['hits', 'bandwidth'])].filter(Boolean)} />
       <p className="foot">{t('Robots shown here gave hits or traffic “not viewed” by visitors, so they are not included in other charts. Numbers after + are successful hits on “robots.txt” files.')}</p>
     </Section>
   );
@@ -263,9 +265,9 @@ export function Sessions({ d, c }) {
     <Section id="sessions" title={t('Visits duration')} sub={t('Number of visits: {visits} · Average: {avg} s', { visits: n(total), avg: average == null ? '?' : n(average) })}>
       <div className="split">
         <EChart label={t('Visits duration')} option={barOption(c, { x: rows.map(r => r.range), y: rows.map(r => r.visits), name: t('Number of visits'), horizontal: true, color: c.m.visits })} />
-        <Table sortable={false} rows={rows} keyFn={r => r.range} cols={[
-          { key: 'range', label: t('Visits duration'), render: r => <span className={r._unknown ? 'muted' : ''}>{r.range}</span> },
-          metric('visits', t('Number of visits')), { key: 'p', label: t('Percent'), num: true, render: r => (r.visits ? pct(r.visits, total) : '') }]} />
+        <Table rows={rows} keyFn={r => r.range} cols={[
+          { key: 'range', label: t('Visits duration'), sortVal: r => rows.indexOf(r), render: r => <span className={r._unknown ? 'muted' : ''}>{r.range}</span> },
+          metric('visits', t('Number of visits')), { key: 'p', label: t('Percent'), num: true, sortKey: 'visits', render: r => (r.visits ? pct(r.visits, total) : '') }]} />
       </div>
     </Section>
   );
@@ -277,7 +279,7 @@ export function RangeTable({ d, id, section, title }) {
   const total = rows.reduce((a, r) => a + (r.count || 0), 0);
   return (
     <Section id={id} title={title}>
-      <Table sortable={false} rows={rows} keyFn={r => r.range} cols={[{ key: 'range', label: title }, metric('count', t('Number of requests')), { key: 'p', label: t('Percent'), num: true, render: r => pct(r.count, total) }]} />
+      <Table rows={rows} keyFn={r => r.range} cols={[{ key: 'range', label: title, sortVal: r => rows.indexOf(r) }, metric('count', t('Number of requests')), { key: 'p', label: t('Percent'), num: true, sortKey: 'count', render: r => pct(r.count, total) }]} />
     </Section>
   );
 }
@@ -298,8 +300,8 @@ export function FileTypes({ d, c }) {
 }
 
 export const downloadCols = max => [
-  nameCol(t('Downloads'), r => <span className="url">{r.url}</span>), metric('hits', t('Hits')), metric('hits206', t('206 Hits')),
-  metric('bandwidth', t('Bandwidth'), bytes), { key: 'avg', label: t('Average size'), num: true, render: r => (r.hits ? bytes(r.bandwidth / r.hits) : '') },
+  nameCol(t('Downloads'), r => <span className="url">{r.url}</span>, 'url'), metric('hits', t('Hits')), metric('hits206', t('206 Hits')),
+  metric('bandwidth', t('Bandwidth'), bytes), { key: 'avg', label: t('Average size'), num: true, sortVal: r => (r.hits ? r.bandwidth / r.hits : 0), render: r => (r.hits ? bytes(r.bandwidth / r.hits) : '') },
   ...(max ? [barsCol(['hits', 'bandwidth'], max)] : []),
 ];
 export function Downloads({ d, go }) {
@@ -307,14 +309,14 @@ export function Downloads({ d, go }) {
   const top = rowsOf(s).slice(0, TOP);
   return (
     <Section id="downloads" title={t('Downloads')} links={[{ label: t('Full list'), onClick: () => go('downloads') }]}>
-      <Table sortable={false} rows={top} keyFn={r => r.url} cols={downloadCols(maxOf(top, ['hits', 'bandwidth']))} foot={[othersRow(s, top, ['hits', 'bandwidth'])].filter(Boolean)} />
+      <Table rows={top} keyFn={r => r.url} cols={downloadCols(maxOf(top, ['hits', 'bandwidth']))} foot={[othersRow(s, top, ['hits', 'bandwidth'])].filter(Boolean)} />
     </Section>
   );
 }
 
 export const pageCols = max => [
-  nameCol(t('Pages-URL'), r => <span className="url">{r.url}</span>), metric('pages', t('Viewed')),
-  { key: 'avg', label: t('Average size'), num: true, render: r => (r.pages ? bytes(r.bandwidth / r.pages) : '') },
+  nameCol(t('Pages-URL'), r => <span className="url">{r.url}</span>, 'url'), metric('pages', t('Viewed')),
+  { key: 'avg', label: t('Average size'), num: true, sortVal: r => (r.pages ? r.bandwidth / r.pages : 0), render: r => (r.pages ? bytes(r.bandwidth / r.pages) : '') },
   metric('entry', t('Entry')), metric('exit', t('Exit')), ...(max ? [barsCol(['pages', 'bandwidth'], max)] : []),
 ];
 export function PagesUrl({ d, go }) {
@@ -323,7 +325,7 @@ export function PagesUrl({ d, go }) {
   return (
     <Section id="urls" title={t('Pages-URL')} sub={t('{count} different pages-url', { count: n(totalOf(s)) })}
       links={[{ label: t('Full list'), onClick: () => go('urldetail') }, { label: t('Entry'), onClick: () => go('urlentry') }, { label: t('Exit'), onClick: () => go('urlexit') }]}>
-      <Table sortable={false} rows={top} keyFn={r => r.url} cols={pageCols(maxOf(top, ['pages', 'bandwidth']))} foot={[othersRow(s, top, ['pages', 'bandwidth', 'entry', 'exit'])].filter(Boolean)} />
+      <Table rows={top} keyFn={r => r.url} cols={pageCols(maxOf(top, ['pages', 'bandwidth']))} foot={[othersRow(s, top, ['pages', 'bandwidth', 'entry', 'exit'])].filter(Boolean)} />
     </Section>
   );
 }
@@ -351,8 +353,8 @@ function FamilyReport({ d, c, go, id, section, title, kind, links }) {
     <Section id={id} title={title} links={links.map(([label, view]) => ({ label, onClick: () => go(view) }))}>
       <div className="split donut">
         {fam.length > 0 && <EChart className="chart donut" label={title} option={donutOption(c, fam, { value: r => r.pages || r.hits, total: pages || hits })} />}
-        <Table sortable={false} rows={top} keyFn={r => r.id} cols={[
-          nameCol(title, r => <span className="named"><Icon id={r.id} name={r.label} />{r.label}</span>),
+        <Table rows={top} keyFn={r => r.id} cols={[
+          nameCol(title, r => <span className="named"><Icon id={r.id} name={r.label} />{r.label}</span>, 'label'),
           metric('pages', t('Pages')), share('pages', pages), metric('hits', t('Hits')), share('hits', hits)]}
           foot={fam.length > TOP ? [rest] : []} />
       </div>
@@ -379,8 +381,8 @@ const ORIGINS = () => [
   ['From3', t('Links from an external page (other web sites except search engines)')], ['From4', t('Links from an internal page (other page on same site)')],
   ['From5', t('Links from a NewsGroup')], ['From1', t('Unknown Origin')],
 ];
-export const seCols = s => [nameCol(t('Referring search engines'), r => r.label), metric('pages', t('Pages')), share('pages', sumOf(s, 'pages')), metric('hits', t('Hits')), share('hits', sumOf(s, 'hits'))];
-export const refCols = s => [nameCol(t('Referring sites'), r => <a className="url" href={/^https?:\/\//.test(r.url) ? r.url : undefined} target="_blank" rel="noopener noreferrer nofollow">{r.url}</a>),
+export const seCols = s => [nameCol(t('Referring search engines'), r => r.label, 'label'), metric('pages', t('Pages')), share('pages', sumOf(s, 'pages')), metric('hits', t('Hits')), share('hits', sumOf(s, 'hits'))];
+export const refCols = s => [nameCol(t('Referring sites'), r => <a className="url" href={/^https?:\/\//.test(r.url) ? r.url : undefined} target="_blank" rel="noopener noreferrer nofollow">{r.url}</a>, 'url'),
   metric('pages', t('Pages')), share('pages', sumOf(s, 'pages')), metric('hits', t('Hits')), share('hits', sumOf(s, 'hits'))];
 
 export function Origin({ d, go }) {
@@ -392,21 +394,21 @@ export function Origin({ d, go }) {
   return (
     <Section id="referer" title={t('Connect to site from')}
       links={[{ label: t('Referring search engines'), onClick: () => go('refererse') }, { label: t('Referring sites'), onClick: () => go('refererpages') }]}>
-      <Table sortable={false} rows={rows} keyFn={r => r.id} cols={[
+      <Table rows={rows} keyFn={r => r.id} cols={[
         { key: 'label', label: t('Origin') }, metric('pages', t('Pages')), share('pages', pages), metric('hits', t('Hits')), share('hits', hits),
         barsCol(['pages', 'hits'], maxOf(rows, ['pages', 'hits']))]} />
       <div className="split">
         <div><h3>{t('{count} different referring search engines', { count: n(totalOf(s.SEREFERRALS)) })}</h3>
-          <Table sortable={false} rows={se} keyFn={r => r.id} cols={seCols(s.SEREFERRALS)} foot={[othersRow(s.SEREFERRALS, se, ['pages', 'hits'])].filter(Boolean)} /></div>
+          <Table rows={se} keyFn={r => r.id} cols={seCols(s.SEREFERRALS)} foot={[othersRow(s.SEREFERRALS, se, ['pages', 'hits'])].filter(Boolean)} /></div>
         <div><h3>{t('{count} different referring sites', { count: n(totalOf(s.PAGEREFS)) })}</h3>
-          <Table sortable={false} rows={refs} keyFn={r => r.url} cols={refCols(s.PAGEREFS)} foot={[othersRow(s.PAGEREFS, refs, ['pages', 'hits'])].filter(Boolean)} /></div>
+          <Table rows={refs} keyFn={r => r.url} cols={refCols(s.PAGEREFS)} foot={[othersRow(s.PAGEREFS, refs, ['pages', 'hits'])].filter(Boolean)} /></div>
       </div>
     </Section>
   );
 }
 
 export const phraseCols = (s, key, label) => [
-  nameCol(label, r => decode(r[key])), metric('count', t('Search')), share('count', sumOf(s, 'count')),
+  nameCol(label, r => decode(r[key]), key, r => decode(r[key])), metric('count', t('Search')), share('count', sumOf(s, 'count')),
 ];
 export function Search({ d, go }) {
   const s = d.sections;
@@ -415,9 +417,9 @@ export function Search({ d, go }) {
     <Section id="keys" title={t('Search')} links={[{ label: t('Search Keyphrases'), onClick: () => go('keyphrases') }, { label: t('Search Keywords'), onClick: () => go('keywords') }]}>
       <div className="split">
         <div><h3>{t('{count} different keyphrases', { count: n(totalOf(s.SEARCHWORDS)) })}</h3>
-          <Table sortable={false} rows={ph} keyFn={r => r.phrase} cols={phraseCols(s.SEARCHWORDS, 'phrase', t('Search Keyphrases'))} foot={[othersRow(s.SEARCHWORDS, ph, ['count'])].filter(Boolean).map(r => ({ ...r, _label: t('Other phrases') }))} /></div>
+          <Table rows={ph} keyFn={r => r.phrase} cols={phraseCols(s.SEARCHWORDS, 'phrase', t('Search Keyphrases'))} foot={[othersRow(s.SEARCHWORDS, ph, ['count'])].filter(Boolean).map(r => ({ ...r, _label: t('Other phrases') }))} /></div>
         <div><h3>{t('{count} different keywords', { count: n(totalOf(s.KEYWORDS)) })}</h3>
-          <Table sortable={false} rows={kw} keyFn={r => r.word} cols={phraseCols(s.KEYWORDS, 'word', t('Search Keywords'))} foot={[othersRow(s.KEYWORDS, kw, ['count'])].filter(Boolean).map(r => ({ ...r, _label: t('Other words') }))} /></div>
+          <Table rows={kw} keyFn={r => r.word} cols={phraseCols(s.KEYWORDS, 'word', t('Search Keywords'))} foot={[othersRow(s.KEYWORDS, kw, ['count'])].filter(Boolean).map(r => ({ ...r, _label: t('Other words') }))} /></div>
       </div>
     </Section>
   );
@@ -453,11 +455,11 @@ export function Misc({ d }) {
   const unique = g.TotalUnique ?? g.TotalUniqueSum;
   const rows = MISC().map(([id, label, calc]) => {
     const total = calc === 'u' ? unique : by.TotalMisc || 0;
-    return { id, label, value: calc === 'u' ? t('{a} / {b} visitors', { a: n(by[id] || 0), b: n(total) }) : '–', p: total ? pct(by[id] || 0, total) : '' };
+    return { id, label, value: calc === 'u' ? t('{a} / {b} visitors', { a: n(by[id] || 0), b: n(total) }) : '–', p: total ? pct(by[id] || 0, total) : '', share: total ? (by[id] || 0) / total : -1 };
   });
   return (
     <Section id="misc" title={t('Miscellaneous')}>
-      <Table sortable={false} rows={rows} keyFn={r => r.id} cols={[{ key: 'label', label: t('Miscellaneous') }, { key: 'value', label: '', num: true }, { key: 'p', label: t('Percent'), num: true }]} />
+      <Table rows={rows} keyFn={r => r.id} cols={[{ key: 'label', label: t('Miscellaneous') }, { key: 'value', label: '', num: true }, { key: 'p', label: t('Percent'), num: true, sortKey: 'share' }]} />
       <p className="foot">{t('The browser features are only recorded with the AWStats JavaScript tracker on the pages.')}</p>
     </Section>
   );

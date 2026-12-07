@@ -65,13 +65,14 @@ const TOOLS = [
       site, ...period,
       view: { type: 'string', pattern: '^[a-z0-9]{1,32}$', description: 'Report id from list_views, e.g. browsers' },
       query: { type: 'string', maxLength: 255, description: 'Keep rows where any value contains this text' },
-      sort: { type: 'string', pattern: '^[A-Za-z]+$', maxLength: 32, description: 'Numeric column to sort by, e.g. hits' },
+      sort: { type: 'string', pattern: '^[A-Za-z]+$', maxLength: 32, description: 'Column to sort by (numbers by value, text alphabetically), e.g. hits' },
+      order: { type: 'string', enum: ['asc', 'desc'], description: 'Sort direction (default desc)' },
       offset: { type: 'integer', minimum: 0, maximum: 9999999 },
       limit: { type: 'integer', minimum: 1, maximum: 200, description: 'Rows to return (default 25)' },
     }, ['site', 'view'],
     (api, a) => report(a.view)?.personal && !PERSONAL
       ? Promise.reject(Object.assign(new Error(`report ${a.view} holds personal data and is switched off (AWSTATS_MCP_PERSONAL_DATA)`), { status: 403 }))
-      : api([a.site, 'report', a.view], qs({ period: a.period, from: a.from, to: a.to, q: a.query, sort: a.sort, offset: a.offset, limit: a.limit ?? 25 }))),
+      : api([a.site, 'report', a.view], qs({ period: a.period, from: a.from, to: a.to, q: a.query, sort: a.sort, order: a.order, offset: a.offset, limit: a.limit ?? 25 }))),
   tool('get_report', 'One report of a period',
     'Rows of one AWStats report section over a period, sorted by pages (or hits, count) descending, filterable and paged. '
     + 'Sections: DAY days, TIME hours, SESSION visit durations, VISITOR hosts, DOMAIN countries, LOGIN users, ROBOT robots, '
@@ -84,13 +85,14 @@ const TOOLS = [
       section: { type: 'string', pattern: '^[A-Za-z_0-9]+$', maxLength: 64, description: 'Section name, e.g. DOMAIN' },
       query: { type: 'string', maxLength: 255, description: 'Keep rows where any value contains this text' },
       only_ip: { type: 'boolean', description: 'Keep only rows whose key is an IP address' },
-      sort: { type: 'string', pattern: '^[A-Za-z]+$', maxLength: 32, description: 'Numeric column to sort by, e.g. hits or bandwidth' },
+      sort: { type: 'string', pattern: '^[A-Za-z]+$', maxLength: 32, description: 'Column to sort by (numbers by value, text alphabetically), e.g. hits or bandwidth' },
+      order: { type: 'string', enum: ['asc', 'desc'], description: 'Sort direction (default desc)' },
       offset: { type: 'integer', minimum: 0, maximum: 9999999 },
       limit: { type: 'integer', minimum: 1, maximum: 200, description: 'Rows to return (default 25)' },
     }, ['site', 'section'],
     (api, a) => PERSONAL_SECTIONS.has(a.section.toUpperCase()) && !PERSONAL
       ? Promise.reject(Object.assign(new Error(`section ${a.section} holds personal data and is switched off (AWSTATS_MCP_PERSONAL_DATA)`), { status: 403 }))
-      : api([a.site, 'list', a.section], qs({ period: a.period, from: a.from, to: a.to, q: a.query, only: a.only_ip && 'ip', sort: a.sort, offset: a.offset, limit: a.limit ?? 25 }))),
+      : api([a.site, 'list', a.section], qs({ period: a.period, from: a.from, to: a.to, q: a.query, only: a.only_ip && 'ip', sort: a.sort, order: a.order, offset: a.offset, limit: a.limit ?? 25 }))),
   tool('lookup_host', 'One host in detail',
     'Monthly values of one visitor host (IP address or name) and its newest 100 requests from the raw web server logs '
     + '(log.total counts all), when the logs are readable. Personal data: use it only for a specific host.',
