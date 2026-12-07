@@ -146,11 +146,12 @@ export function mapOption(c, { data, name, fmt = n }) {
   const max = Math.log10(hi), min = Math.min(Math.log10(Math.max(lo, 1)), max - 1);
   return { baseOption: {
     tooltip: { ...tooltipBase(c), trigger: 'item', formatter: p => (p.data ? `<b>${esc(fmt(p.data.raw))}</b> <span style="color:${c.ink2}">${esc(name)}</span><div style="color:${c.muted}">${esc(p.data.label)}</div>` : '') },
-    visualMap: { min, max, left: 8, bottom: 8, calculable: false, itemWidth: 10, itemHeight: 90, text: [fmt(hi), fmt(Math.round(10 ** min))], textStyle: { color: c.muted }, inRange: { color: c.mapRamp } },
+    visualMap: { min, max, left: 8, bottom: 8, calculable: false, itemWidth: 10, itemHeight: 90, text: [fmt(hi), fmt(Math.round(10 ** min))], formatter: v => fmt(Math.round(10 ** v)), textStyle: { color: c.muted }, inRange: { color: c.mapRamp } },
     series: [{
       type: 'map', map: 'world', roam: !touch, zoom: 1.15, top: 8, bottom: 8, scaleLimit: { min: 1, max: 8 }, selectedMode: false,
       itemStyle: { areaColor: c.mapNone, borderColor: c.surface, borderWidth: 0.6 },
-      emphasis: { label: { show: false }, itemStyle: { areaColor: c.m.pages, borderColor: c.surface } },
+      // hover keeps the country's scale color (null areaColor and color) and outlines it instead
+      emphasis: { label: { show: false }, itemStyle: { areaColor: null, color: null, borderColor: c.ink, borderWidth: 1.2 } },
       data: data.map(d => ({ ...d, raw: d.value, value: Math.log10(d.value) })),
     }],
   },
