@@ -127,6 +127,7 @@ AWSTATS_DATA_DIR=/var/lib/awstats AWSTATS_CONF_DIR=/etc/awstats npm start
 | `AWSTATS_CONF_DIR` | `/etc/awstats` | Directory with `awstats.<site>.conf`; `LogFile` is read from there for the IP search. |
 | `AWSTATS_LOG_FILES` | – | Optional: comma-separated log files for the IP search, when `LogFile` is a pipe or uses `%YYYY` tags. |
 | `AWSTATS_CACHE_MB` | `256` | Memory for merged report data of recent periods. Data files are read from disk per request and not kept, so memory stays bounded however many files there are; a repeated period is answered from this cache. |
+| `AWSTATS_CACHE_DIR` | system temp folder, `awstats-years` | Where months that are over are kept merged per year (per site and for all sites), gzipped, about a third of the data files' size. Built in the background after the start and checked hourly, so long periods such as all sites over all years read a few year files instead of every month; a year whose data files changed is read from the data files until it is built again. Keep it on a volume to skip the rebuild after a new container, and in a folder only this server can write. |
 | `PORT` / `HOST` | `3000` / `127.0.0.1` | Listen address. |
 | `AWSTATS_WEBUI` | `true` | `false` switches the web interface off (the API can stay on). |
 | `AWSTATS_API` | `true` | `false` switches the API off, and with it the web interface and the API docs, which need it. |

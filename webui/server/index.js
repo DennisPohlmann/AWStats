@@ -1,6 +1,7 @@
 // AWStats NG server: JSON API on top of AWStats data files + static web UI.
 const http = require('http');
 const net = require('net');
+const { Worker } = require('worker_threads');
 const fs = require('fs');
 const path = require('path');
 const { listSites, load, mergeRows, MAX_KEYS } = require('./datafile');
@@ -9,6 +10,7 @@ const { logFileFromConf, logFiles, searchIp } = require('./logsearch');
 const L = require('./labels.json');
 const { report, views } = require('./reports');
 const mcp = require('./mcp');
+const years = require('./years');
 const { flag, int, audit, principal, rateLimited, secure } = require('./guard');
 const OPENAPI = require('./openapi.json');
 
@@ -81,18 +83,19 @@ function cachePut(key, value, size) {
   return value;
 }
 
-// Rows of one section summed over months, labelled.
-function mergeSection(months, name) {
-  const out = mergeRows(name, months.map(m => m.data));
+// Rows of one section summed over its sources (data files and merged years), labelled.
+function mergeSection(sources, name) {
+  const out = mergeRows(name, sources);
   if (name === 'DAY') out.sort((a, b) => a.date.localeCompare(b.date));
   if (LABEL[name]) for (const r of out) Object.assign(r, LABEL[name](Object.values(r)[0]));
   return out;
 }
 
-// months: data files ({ ym, data }, oldest first), of one site or, for all sites, of several.
+// months: every month ({ ym, site, data }, oldest first) of one site or, for all sites, of several; sources: what
+// their sections are merged from (data files, or years merged before, see readMonths).
 // Each section is merged on first access only: a request for one report does not pay for the host list.
 let aggregates = 0;
-function aggregate(months) {
+function aggregate(months, sources = months.map(m => m.data)) {
   const id = ++aggregates; // its merged sections live in the cache above, merged again when evicted
   const general = { TotalVisits: 0, TotalUniqueSum: 0, MonthHostsKnown: 0, MonthHostsUnknown: 0, months: new Set(months.map(m => m.ym)).size, sites: new Set(months.map(m => m.site)).size, FirstTime: null, LastTime: null, LastUpdate: null };
   const max = (a, b) => (b && (a == null || b > a) ? b : a), min = (a, b) => (b && (a == null || b < a) ? b : a);
@@ -115,7 +118,7 @@ function aggregate(months) {
         get() {
           const key = `agg${id}|${name}`, hit = cacheGet(key);
           if (hit) return hit;
-          const rows = mergeSection(months, name);
+          const rows = mergeSection(sources, name);
           return cachePut(key, rows, rows.length * ROW_BYTES);
         },
       });
@@ -130,7 +133,7 @@ function aggregate(months) {
       if (distinct === undefined) {
         const merged = cacheGet(`agg${id}|VISITOR`);
         if (merged) distinct = merged.length;
-        else { const keys = new Set(); for (const m of months) for (const k of m.data.keys('VISITOR')) keys.add(k); distinct = keys.size; }
+        else { const keys = new Set(); for (const src of sources) for (const k of src.keys('VISITOR')) keys.add(k); distinct = keys.size; }
       }
       return distinct;
     },
@@ -154,13 +157,13 @@ const TOP = 100;
 
 // Aggregates are cached per range and reused while no data file changed (load() returns the same objects).
 const aggCache = new Map();
-function aggregateCached(site, months) {
+function aggregateCached(site, { months, sources }) {
   const key = site + '|' + months.map(m => m.site + m.ym).join(',');
   const hit = aggCache.get(key);
-  if (hit && hit.refs.length === months.length && hit.refs.every((r, i) => r === months[i].data)) return hit.agg;
-  const agg = aggregate(months);
+  if (hit && hit.refs.length === sources.length && hit.refs.every((r, i) => r === sources[i])) return hit.agg;
+  const agg = aggregate(months, sources);
   if (aggCache.size > 50) aggCache.clear(); // shortcut: crude bound, fine for a handful of sites
-  aggCache.set(key, { refs: months.map(m => m.data), agg });
+  aggCache.set(key, { refs: sources, agg });
   return agg;
 }
 
@@ -171,6 +174,21 @@ const siteNames = (site, sites) => (site === ALL ? Object.keys(sites).filter(s =
 const dataFiles = (site, sites, keep = () => true) => siteNames(site, sites)
   .flatMap(s => sites[s].filter(keep).map(ym => ({ ym, site: s, data: load(DATA_DIR, s, ym) })))
   .sort((a, b) => a.ym.localeCompare(b.ym));
+
+// The same months, read from the year cache where a year has all its months in the range (see years.js).
+// Sources are ordered by their newest month, so the latest values (lastPage, ...) come from the newest file.
+function readMonths(site, sites, keep) {
+  const months = [], sources = [];
+  for (const [y, all] of years.byYear(sites, siteNames(site, sites))) {
+    let kept = all.filter(([, ym]) => keep(ym));
+    const done = years.closed(all);
+    const year = done.length && done.every(e => kept.includes(e)) && years.year(DATA_DIR, site, y, done);
+    if (year) { months.push(...year.months); sources.push({ ym: year.ym, data: year }); kept = kept.filter(e => !done.includes(e)); }
+    for (const [s, ym] of kept) { const m = { ym, site: s, data: load(DATA_DIR, s, ym) }; months.push(m); sources.push(m); }
+  }
+  const byYm = (a, b) => a.ym.localeCompare(b.ym);
+  return { months: months.sort(byYm), sources: sources.sort(byYm).map(x => x.data) };
+}
 
 // The months of a request: period (the interface's time picker: cm, lm, 3m, 12m, cy, 3y, all, yYYYY, mYYYYMM,
 // rYYYYMM-YYYYMM; quick ranges follow the server's calendar) or from/to; default the newest month with data.
@@ -194,15 +212,15 @@ function range(site, q, sites, now = new Date()) {
   }[p];
 }
 
-const rangeMonths = (site, { from, to }, sites) => dataFiles(site, sites, ym => ym >= from && ym <= to);
+const rangeMonths = (site, { from, to }, sites) => readMonths(site, sites, ym => ym >= from && ym <= to);
 
 // Monthly history as AWStats shows it: every month of the years the range touches.
 // All sites: the sum of the sites, so unique is an upper bound (a visitor of two sites counts twice).
 function history(site, { from, to }, sites) {
-  const years = new Set();
-  for (let y = +from.slice(0, 4); y <= +to.slice(0, 4); y++) years.add(String(y));
+  const touched = new Set();
+  for (let y = +from.slice(0, 4); y <= +to.slice(0, 4); y++) touched.add(String(y));
   const out = new Map();
-  for (const { ym, data: d } of dataFiles(site, sites, ym => years.has(ym.slice(0, 4)))) {
+  for (const { ym, data: d } of readMonths(site, sites, ym => touched.has(ym.slice(0, 4))).months) {
     const h = out.get(ym) || out.set(ym, { ym, unique: 0, visits: 0, pages: 0, hits: 0, bandwidth: 0 }).get(ym);
     h.unique += d.general.TotalUnique || 0;
     h.visits += d.general.TotalVisits || 0;
@@ -308,7 +326,7 @@ async function api(parts, q, opts = {}) {
   if (action === 'forecast') {
     const metric = q.get('metric') || 'visits';
     const h = +q.get('days') || 30;
-    const days = aggregateCached(site, dataFiles(site, sites, inRange)).sections.DAY || [];
+    const days = aggregateCached(site, readMonths(site, sites, inRange)).sections.DAY || [];
     // Fill missing days with 0 and drop the last (possibly incomplete) day.
     const series = [];
     if (days.length) {
@@ -406,5 +424,13 @@ const server = http.createServer(async (req, res) => {
   }
 });
 
+// Months that are over are merged per year in the background after the start, and again when data files change (checked hourly).
+let building = null;
+function refreshYears() {
+  if (building) return;
+  building = new Worker(path.join(__dirname, 'years.js'), { workerData: { yearsOf: DATA_DIR } });
+  building.on('error', e => console.error('year cache:', e.message)).on('exit', () => { building = null; });
+}
+if (require.main === module) { setTimeout(refreshYears, 1000).unref(); setInterval(refreshYears, 3600000).unref(); }
 if (require.main === module) server.listen(PORT, HOST, () => console.log(`AWStats on http://${HOST}:${PORT}  data: ${DATA_DIR}  web interface: ${WEBUI ? 'on' : 'off'}  API: ${API ? 'on' : 'off'}  API docs: ${API_DOCS ? 'on' : 'off'}  MCP: ${MCP ? 'on' : 'off'}`));
 module.exports = { api, aggregate, server, hostAllowed };

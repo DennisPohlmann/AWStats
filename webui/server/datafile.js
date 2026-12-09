@@ -91,18 +91,29 @@ const LATEST_KEYS = ['startLastVisit', 'lastPage', 'referrer'];
 function mergeRows(name, files) {
   const cols = columns(name), out = [], idx = new Map(), decode = KEY_SECTIONS.has(name);
   const ops = cols && cols.map(k => (MAX_KEYS.includes(k) ? 1 : LATEST_KEYS.includes(k) ? 2 : 0));
-  for (const d of files) d.lines(name, f => {
-    if (!cols) { out.push(f.map(num)); return; } // unknown section layout
-    const key = decode ? decodeKey(f[0]) : f[0];
-    const cur = idx.get(key);
-    if (!cur) { const r = toRow(name, cols, f); idx.set(key, r); out.push(r); return; }
-    for (let i = 1; i < cols.length && i < f.length; i++) {
-      const k = cols[i], v = num(f[i]);
-      if (ops[i] === 1) cur[k] = Math.max(cur[k] || 0, v || 0);
-      else if (ops[i] === 2) cur[k] = v;
-      else if (typeof v === 'number') cur[k] = (cur[k] || 0) + v;
+  const add = (cur, k, op, v) => {
+    if (op === 1) cur[k] = Math.max(cur[k] || 0, v || 0);
+    else if (op === 2) cur[k] = v;
+    else if (typeof v === 'number') cur[k] = (cur[k] || 0) + v;
+  };
+  for (const d of files) {
+    if (d.rows) { // a year merged before (years.js): rows with decoded keys
+      for (const r of d.rows(name)) {
+        if (!cols) { out.push(r); continue; }
+        const cur = idx.get(r[cols[0]]);
+        if (!cur) { const c = { ...r }; idx.set(r[cols[0]], c); out.push(c); continue; }
+        for (let i = 1; i < cols.length; i++) if (r[cols[i]] !== undefined) add(cur, cols[i], ops[i], r[cols[i]]);
+      }
+      continue;
     }
-  });
+    d.lines(name, f => {
+      if (!cols) { out.push(f.map(num)); return; } // unknown section layout
+      const key = decode ? decodeKey(f[0]) : f[0];
+      const cur = idx.get(key);
+      if (!cur) { const r = toRow(name, cols, f); idx.set(key, r); out.push(r); return; }
+      for (let i = 1; i < cols.length && i < f.length; i++) add(cur, cols[i], ops[i], num(f[i]));
+    });
+  }
   return out;
 }
 
@@ -191,4 +202,4 @@ function load(dir, site, ym) {
   return data;
 }
 
-module.exports = { parse, listSites, load, fileFor, decodeKey, mergeRows, MAX_KEYS };
+module.exports = { parse, listSites, load, fileFor, decodeKey, mergeRows, columns, MAX_KEYS };
