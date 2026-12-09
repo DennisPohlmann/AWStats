@@ -41,6 +41,14 @@ translated by the browser (`Intl.DisplayNames`). The world map
 (`web/src/world.json`) is made from Natural Earth with
 `node tools/build-world-map.js > web/src/world.json`.
 
+### Icons
+
+Interface icons (menu groups, arrows, sort order, the placeholder for a
+country without a flag) are small WebP images in `web/src/img/`, used as a
+CSS mask so they take the text colour of the light or dark theme. The
+interface uses no emoji or symbol characters as icons, because every font
+draws them differently; `npm test` fails when one comes back.
+
 ### Translations
 
 The interface text is English in the code (`t('…')`); a translation is a
@@ -370,7 +378,7 @@ of `/mcp`.
 ```sh
 cd webui
 sh testdata/build.sh                      # test logs (Apache + nginx) and data files made with the Go updater (needs Go)
-npm test                                  # reader, API, MCP server, IP search and forecast against those files
+npm test                                  # reader, API, MCP server, IP search, forecast, translations and icons
 npm start & npm run dev                   # Vite dev server with a proxy to the API
 ```
 

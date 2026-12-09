@@ -1,4 +1,5 @@
-{
+// semantic-release configuration (JavaScript, so the changelog preset can take a function)
+export default {
   "branches": [
     "main"
   ],
@@ -13,7 +14,11 @@
     [
       "@semantic-release/release-notes-generator",
       {
-        "preset": "conventionalcommits"
+        "preset": "conventionalcommits",
+        "presetConfig": {
+          // no emoji in the changelog: the heading stays "BREAKING CHANGES" without the warning sign
+          formatNoteIcon: () => "",
+        }
       }
     ],
     [
@@ -52,4 +57,4 @@
       }
     ]
   ]
-}
+};

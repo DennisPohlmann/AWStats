@@ -51,6 +51,9 @@ Please also:
 - Update the documentation in the same change when behavior, configuration
   or commands change.
 - Write documentation and code comments in English.
+- Use no emoji, neither in the interface nor in documentation or commit
+  messages. Icons in the interface are WebP images (see
+  [`webui/README.md`](webui/README.md#icons)).
 - Keep the data file format of `awstats.pl`: existing data files must stay
   readable, and the updater must keep writing the same data files.
 

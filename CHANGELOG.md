@@ -7,7 +7,7 @@ The history up to version 8.0 is in docs/awstats_changelog.txt.
 
 ## [11.0.0](https://github.com/DennisPohlmann/AWStats/compare/v10.0.0...v11.0.0) (2026-12-07)
 
-### ⚠ BREAKING CHANGES
+### BREAKING CHANGES
 
 * **webui:** /api-docs is gone; the API reference is at /api.
 
@@ -23,7 +23,7 @@ The history up to version 8.0 is in docs/awstats_changelog.txt.
 
 ## [10.0.0](https://github.com/DennisPohlmann/AWStats/compare/v9.1.2...v10.0.0) (2026-12-07)
 
-### ⚠ BREAKING CHANGES
+### BREAKING CHANGES
 
 * the API of the web interface accepts only the documented
   query parameters of each endpoint (others or repeated ones get 400, extra
@@ -90,7 +90,7 @@ The history up to version 8.0 is in docs/awstats_changelog.txt.
 
 ## [9.0.0](https://github.com/DennisPohlmann/AWStats/compare/v8.0.0...v9.0.0) (2026-11-08)
 
-### ⚠ BREAKING CHANGES
+### BREAKING CHANGES
 
 * the Webmin and Dolibarr modules, the rpm/tgz/PAD
 packaging and the PDF documentation are no longer part of AWStats. The

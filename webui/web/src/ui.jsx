@@ -188,7 +188,7 @@ export function Table({ rows, cols, onRow, initialSort, sort: given, onSort, key
           const dir = sort?.key === c.key ? sort.dir : 0;
           return (
             <th key={c.key} className={`${c.num ? 'num' : ''} ${c.cls || ''}`} aria-sort={dir > 0 ? 'ascending' : dir < 0 ? 'descending' : undefined}>
-              {canSort(c) ? <button type="button" className={`sort${dir ? ' on' : ''}`} onClick={() => by(c)}>{c.label}<span className="arrow" aria-hidden="true">{dir > 0 ? '▲' : dir < 0 ? '▼' : '↕'}</span></button> : c.label}
+              {canSort(c) ? <button type="button" className={`sort${dir ? ' on' : ''}`} onClick={() => by(c)}>{c.label}<span className={`ico sorticon ${dir > 0 ? 'ico-chevron up' : dir < 0 ? 'ico-chevron down' : 'ico-updown'}`} aria-hidden="true" /></button> : c.label}
             </th>);
         })}</tr></thead>
         <tbody>{list.map((r, i) => (
@@ -220,7 +220,7 @@ export function Section({ id, title, links, sub, children, aside }) {
     <section className="report" id={id} aria-labelledby={`${id}-h`}>
       <header>
         <h2 id={`${id}-h`}>{title}</h2>
-        {links?.length > 0 && <nav className="links">{links.map(l => <button key={l.label} className="link" onClick={l.onClick}>{l.label} <span className="arrow" aria-hidden="true">→</span></button>)}</nav>}
+        {links?.length > 0 && <nav className="links">{links.map(l => <button key={l.label} className="link" onClick={l.onClick}>{l.label} <span className="ico ico-arrow arrow" aria-hidden="true" /></button>)}</nav>}
         {aside}
       </header>
       {sub && <p className="sub">{sub}</p>}

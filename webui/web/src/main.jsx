@@ -120,10 +120,10 @@ function menu(d) {
   const errs = R.errorPages(d || { sections: {} }).filter(k => k === 'SIDER_404' || R.has(s[k]));
   return [
     { items: [{ id: 'summary', label: t('Summary') }] },
-    { group: t('When'), icon: '◷', items: [
+    { group: t('When'), icon: 'clock', items: [
       { id: 'month', label: t('Monthly history') }, { id: 'daysofmonth', label: t('Days of month') },
       { id: 'daysofweek', label: t('Days of week') }, { id: 'hours', label: t('Hours') }] },
-    { group: t('Who'), icon: '◉', items: [
+    { group: t('Who'), icon: 'user', items: [
       { id: 'countries', label: t('Countries'), subs: [['alldomains', t('Full list')], ...geo.map(k => (/city/.test(k) ? ['cities', t('Cities')] : ['regions', t('Regions')]))] },
       { id: 'visitors', label: t('Hosts'), subs: [['allhosts', t('Full list')], ['lasthosts', t('Last visit')], ['unknownip', t('Unresolved IP Address')]] },
       { id: 'logins', label: t('Authenticated users'), subs: [['alllogins', t('Full list')], ['lastlogins', t('Last visit')]] },
@@ -131,7 +131,7 @@ function menu(d) {
       R.has(s.WORMS) && { id: 'worms', label: t('Worm/Virus attacks') },
       R.has(s.EMAILSENDER) && { id: 'emailsenders', label: t('Email senders') },
       R.has(s.EMAILRECEIVER) && { id: 'emailreceivers', label: t('Email receivers') }] },
-    { group: t('Navigation'), icon: '⇢', items: [
+    { group: t('Navigation'), icon: 'compass', items: [
       { id: 'sessions', label: t('Visits duration') },
       R.has(s.FILESIZE) && { id: 'filesizes', label: t('Request size') },
       R.has(s.REQUESTTIME) && { id: 'requesttimes', label: t('Request time') },
@@ -141,14 +141,14 @@ function menu(d) {
       { id: 'os', label: t('Operating Systems'), subs: [['osdetail', t('Versions')], ['unknownos', t('Unknown')]] },
       { id: 'browsers', label: t('Browsers'), subs: [['browserdetail', t('Versions')], ['unknownbrowser', t('Unknown')]] },
       { id: 'screensizes', label: t('Screen sizes') }] },
-    { group: t('Referrers'), icon: '↩', items: [
+    { group: t('Referrers'), icon: 'reply', items: [
       { id: 'referer', label: t('Origin'), subs: [['refererse', t('Referring search engines')], ['refererpages', t('Referring sites')]] },
       { id: 'keys', label: t('Search'), subs: [['keyphrases', t('Search Keyphrases')], ['keywords', t('Search Keywords')]] }] },
-    { group: t('Others'), icon: '⋯', items: [
+    { group: t('Others'), icon: 'more', items: [
       { id: 'compression', label: t('Web compression') }, { id: 'misc', label: t('Miscellaneous') },
       { id: 'errors', label: t('HTTP Status codes'), subs: errs.map(k => [`errors${k.slice(6)}`, k === 'SIDER_404' ? t('Pages not found') : t('Error Hits ({code})', { code: k.slice(6) })]) },
       R.has(s.CLUSTER) && { id: 'clusters', label: t('Cluster') }] },
-    { group: t('Extras'), icon: '✦', items: [{ view: 'forecast', label: t('Forecast') }] },
+    { group: t('Extras'), icon: 'sparkle', items: [{ view: 'forecast', label: t('Forecast') }] },
   ].map(g => ({ ...g, items: g.items.filter(Boolean) }));
 }
 
@@ -157,7 +157,7 @@ function Menu({ groups, view, active, goto, go }) {
     <nav className="menu" aria-label={t('Reports')}>
       {groups.map((g, i) => (
         <div className="group" key={i}>
-          {g.group && <div className="gtitle"><span aria-hidden="true">{g.icon}</span>{g.group}</div>}
+          {g.group && <div className="gtitle"><span className={`ico ico-${g.icon}`} aria-hidden="true" />{g.group}</div>}
           <ul>{g.items.map(it => (
             <li key={it.id || it.view}>
               <a href={`#${it.id || ''}`} aria-current={(it.view ? view === it.view : !view && active === it.id) ? 'true' : undefined}
@@ -322,7 +322,7 @@ function App() {
           {detail ? (
             <section className="report detail">
               <header>
-                {detail.back && <button className="link back" onClick={() => goto(detail.back)}><span className="arrow" aria-hidden="true">←</span> {t('Back to the main page')}</button>}
+                {detail.back && <button className="link back" onClick={() => goto(detail.back)}><span className="ico ico-arrow arrow back" aria-hidden="true" /> {t('Back to the main page')}</button>}
                 <h2>{detail.title}{detail.sub && <span className="muted"> · {detail.sub}</span>}</h2>
               </header>
               {detail.body}

@@ -13,7 +13,8 @@ export function Flag({ id }) {
   const code = id === 'uk' ? 'gb' : String(id).toLowerCase();
   const url = flags[code];
   if (url) return <img className="flag" src={url} alt="" />;
-  return <span className="flag none" aria-hidden="true">{id === 'ip' ? '?' : '🌐'}</span>;
+  if (id === 'ip') return <span className="flag none" aria-hidden="true">?</span>;
+  return <span className="flag none" aria-hidden="true"><span className="ico ico-globe" /></span>;
 }
 
 // Four panes, drawn here: simple-icons does not carry Microsoft logos.
