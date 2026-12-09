@@ -155,15 +155,10 @@ export function Hours({ d, c }) {
   const rows = rowsOf(d.sections.TIME).map(r => ({ ...r, h: `${String(r.hour).padStart(2, '0')}:00` }));
   const metrics = M4().slice(1);
   const cols = [{ key: 'h', label: t('Hour') }, metric('pages', t('Pages')), metric('hits', t('Hits')), metric('bandwidth', t('Bandwidth'), bytes)];
-  const [sort, setSort] = useState(null); // one order over both halves
-  const sorted = sortRows(rows, cols, sort);
   return (
     <Section id="hours" title={t('Hours')} sub={t('Server time')}>
       <EChart label={t('Hours')} option={metricBarsOption(c, { x: rows.map(r => String(r.hour).padStart(2, '0')), rows, metrics })} />
-      <div className="split">
-        <Table rows={sorted.slice(0, 12)} keyFn={r => r.hour} cols={cols} sort={sort} onSort={setSort} />
-        <Table rows={sorted.slice(12)} keyFn={r => r.hour} cols={cols} sort={sort} onSort={setSort} />
-      </div>
+      <Table rows={rows} keyFn={r => r.hour} cols={cols} />
     </Section>
   );
 }

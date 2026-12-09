@@ -161,7 +161,7 @@ export function mapOption(c, { data, name, fmt = n }) {
 // ---- tables -----------------------------------------------------------------------------------
 // cols: [{ key, label, num?, fmt?, render?, wrap?, cls?, nosort?, sortKey?, sortVal? }]; foot: rows appended below (totals, "Others").
 // A header click sorts by r[sortKey || key] (or sortVal(r)); numbers start descending, text ascending, a second click turns it.
-// With onSort the parent sorts the rows (server lists, split or grouped tables) and the table only shows the headers.
+// With onSort the parent sorts the rows (server lists, grouped tables) and the table only shows the headers.
 export const canSort = c => !c.nosort && c.label !== '';
 export function sortRows(rows, cols, sort) {
   const c = sort && cols.find(x => x.key === sort.key);
