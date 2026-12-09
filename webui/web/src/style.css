@@ -80,6 +80,10 @@ input[type=search] { min-width: 260px; }
   background: color-mix(in srgb, var(--page) 86%, transparent); backdrop-filter: blur(10px); border-bottom: 1px solid var(--border); }
 .topbar .title { flex: 1; min-width: 200px; display: flex; align-items: baseline; gap: 12px; flex-wrap: wrap; }
 .topbar h1 { font-size: 19px; }
+/* the site picker in the title reads as the heading until hovered or focused */
+.topbar h1 select { font-weight: inherit; font-size: inherit; letter-spacing: inherit; max-width: 70vw; padding: 2px 8px; margin-inline-start: -9px;
+  background: transparent; border-color: transparent; cursor: pointer; text-overflow: ellipsis; field-sizing: content; }
+.topbar h1 select:hover, .topbar h1 select:focus-visible { background: var(--surface); border-color: var(--border); }
 .topbar .title .muted { font-size: 12.5px; }
 .menu-btn, .scrim { display: none; }
 /* the menu and language buttons stay compact, icon-sized squares or pills */

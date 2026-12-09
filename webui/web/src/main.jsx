@@ -236,7 +236,7 @@ function App() {
   const siteNames = Object.keys(sites.data || {});
   const site = q.get('site') || store.get('site') || '';
   const ALL = '*'; // every site at once, summed by the server
-  const activeSite = siteNames.includes(site) || (site === ALL && siteNames.length > 1) ? site : siteNames[0];
+  const activeSite = siteNames.includes(site) || (site === ALL && siteNames.length > 1) ? site : siteNames.length > 1 ? ALL : siteNames[0]; // no choice yet: all sites
   const months = activeSite === ALL ? [...new Set(Object.values(sites.data).flat())].sort() : sites.data?.[activeSite] || [];
   const siteLabel = activeSite === ALL ? t('All sites') : activeSite;
   const activePeriod = months.length ? resolvePeriod(q.get('period') || '', months, thisMonth()) : null;
@@ -266,6 +266,13 @@ function App() {
     addEventListener('keydown', on);
     return () => removeEventListener('keydown', on);
   }, [open]);
+  // the same site picker sits in the menu and, with more than one site, in place of the page title
+  const siteSelect = label => (
+    <select aria-label={label} value={activeSite || ''} onChange={e => { update({ site: e.target.value }); store.set('site', e.target.value); }}>
+      {siteNames.length > 1 && <option value={ALL}>{t('All sites')}</option>}
+      {siteNames.map(s => <option key={s}>{s}</option>)}
+    </select>
+  );
   const themeSelect = (
     <select aria-label={t('Theme')} value={theme} onChange={e => setTheme(e.target.value)}>
       <option value="auto">{t('Automatic')}</option><option value="light">{t('Light')}</option><option value="dark">{t('Dark')}</option>
@@ -291,10 +298,7 @@ function App() {
       <aside className="side">
         <a className="brand" href="#summary" onClick={e => { e.preventDefault(); goto('summary'); }}><img className="logo" src={`${import.meta.env.BASE_URL}favicon.svg`} alt="" />AWStats</a>
         <label className="field"><span>{t('Statistics for')}</span>
-          <select value={activeSite || ''} onChange={e => { update({ site: e.target.value }); store.set('site', e.target.value); }}>
-            {siteNames.length > 1 && <option value={ALL}>{t('All sites')}</option>}
-            {siteNames.map(s => <option key={s}>{s}</option>)}
-          </select>
+          {siteSelect()}
         </label>
         <Menu groups={groups} view={view} active={active} goto={goto} go={go} />
         <label className="field side-theme"><span>{t('Theme')}</span>{themeSelect}</label>
@@ -306,7 +310,7 @@ function App() {
             <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16" /></svg>
           </button>
           <div className="title">
-            <h1>{siteLabel}</h1>
+            <h1>{siteNames.length > 1 ? siteSelect(t('Statistics for')) : siteLabel}</h1>
             {d && <span className="muted">{t('Last update')}: {date(d.general.LastUpdate)}</span>}
           </div>
           {activePeriod && <PeriodPicker months={months} period={activePeriod} set={id => update({ period: id })} busy={summary.loading} />}
