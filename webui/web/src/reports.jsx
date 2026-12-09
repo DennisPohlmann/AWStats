@@ -68,6 +68,8 @@ const M5 = () => [
   { key: 'pages', name: t('Pages'), fmt: n }, { key: 'hits', name: t('Hits'), fmt: n }, { key: 'bandwidth', name: t('Bandwidth'), fmt: bytes },
 ];
 
+const SUMS = ['unique', 'visits', 'pages', 'hits', 'bandwidth'];
+
 export function MonthlyHistory({ d, c }) {
   // every month of the years shown, empty ones included, as AWStats does
   const rows = useMemo(() => {
@@ -75,15 +77,32 @@ export function MonthlyHistory({ d, c }) {
     const years = [...new Set((d.history || []).map(h => h.ym.slice(0, 4)))];
     return years.flatMap(y => Array.from({ length: 12 }, (_, i) => { const k = `${y}${String(i + 1).padStart(2, '0')}`; return by[k] || { ym: k }; }));
   }, [d.history]);
+  // more than one year: one row per year, opened to show its months
+  const years = useMemo(() => (rows.length > 12 ? Object.values(rows.reduce((a, r) => {
+    const y = (a[r.ym.slice(0, 4)] ||= { ym: r.ym.slice(0, 4), months: [] });
+    y.months.push(r);
+    for (const k of SUMS) if (r[k]) y[k] = (y[k] || 0) + r[k];
+    return a;
+  }, {})) : null), [rows]);
+  const [open, setOpen] = useState(() => new Set());
+  const [sort, setSort] = useState(null);
+  const toggle = y => setOpen(o => { const s = new Set(o); if (!s.delete(y)) s.add(y); return s; });
   const tot = k => rows.reduce((a, r) => a + (r[k] || 0), 0);
   const metrics = M5();
+  const cols = [
+    years
+      ? { key: 'ym', label: t('Year'), render: r => (r.months
+        ? <button type="button" className="expand" aria-expanded={open.has(r.ym)} onClick={() => toggle(r.ym)}><span className="chev" aria-hidden="true" />{r.ym}</button>
+        : <span className="sub-row">{ym(r.ym)}</span>) }
+      : { key: 'ym', label: t('Month'), fmt: ym },
+    ...SUMS.map(k => metric(k, metrics.find(m => m.key === k).name, k === 'bandwidth' ? bytes : n))];
+  // years sort among themselves, the months of an opened year sort within it
+  const list = years && sortRows(years, cols, sort).flatMap(y => (open.has(y.ym) ? [y, ...sortRows(y.months, cols, sort)] : [y]));
   return (
     <Section id="month" title={t('Monthly history')}>
       <EChart label={t('Monthly history')} option={metricBarsOption(c, { x: rows.map(r => (rows.length > 12 ? ym(r.ym) : monthShort(r.ym))), rows, metrics, zoom: rows.length > 24 })} />
-      <Table rows={rows} keyFn={r => r.ym} cols={[
-        { key: 'ym', label: t('Month'), fmt: ym }, metric('unique', t('Unique visitors')), metric('visits', t('Number of visits')),
-        metric('pages', t('Pages')), metric('hits', t('Hits')), metric('bandwidth', t('Bandwidth'), bytes)]}
-        foot={[{ _cls: 'total', _label: t('Total'), unique: tot('unique'), visits: tot('visits'), pages: tot('pages'), hits: tot('hits'), bandwidth: tot('bandwidth') }]} />
+      <Table rows={list || rows} keyFn={r => r.ym} cols={cols} {...(years && { sort, onSort: setSort })}
+        foot={[{ _cls: 'total', _label: t('Total'), ...Object.fromEntries(SUMS.map(k => [k, tot(k)])) }]} />
       {rows.length > 0 && <p className="foot">{t('The monthly history always shows the whole year. Total unique visitors is the sum of the months.')}</p>}
     </Section>
   );

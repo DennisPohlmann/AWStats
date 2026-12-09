@@ -167,6 +167,12 @@ td.pct { color: var(--muted); font-size: 12.5px; }
 td.code { color: var(--muted); font-family: var(--mono); font-size: 12px; }
 tbody tr:hover td { background: var(--surface-2); }
 tr.click { cursor: pointer; }
+td .expand { display: inline-flex; align-items: center; gap: 6px; background: none; border: 0; padding: 0; margin: 0; color: var(--ink); font: inherit; font-weight: 600; cursor: pointer; }
+/* a drawn triangle instead of a glyph: points to the text direction, down when open */
+td .expand .chev { width: 0; height: 0; margin-inline: 2px; border-block: 4px solid transparent; border-inline-start: 5px solid var(--muted); transition: transform .15s; }
+td .expand[aria-expanded=true] .chev { transform: rotate(90deg); }
+[dir=rtl] td .expand[aria-expanded=true] .chev { transform: rotate(-90deg); }
+td .sub-row { padding-inline-start: calc(1em + 6px); color: var(--ink-2); }
 tfoot td { font-weight: 600; border-bottom: 0; border-top: 1px solid var(--axis); }
 tfoot tr.others td, tfoot tr.avg td { font-weight: 400; color: var(--ink-2); border-top: 0; }
 tfoot tr.avg td:first-child, tfoot tr.others td:first-child { color: var(--muted); }
