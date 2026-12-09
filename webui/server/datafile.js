@@ -50,40 +50,94 @@ function decodeKey(s) {
   try { return utf8.decode(bytes); } catch { return bytes.toString('latin1'); }
 }
 
-const num = v => (v !== undefined && /^-?\d+(\.\d+)?$/.test(v) ? Number(v) : v);
+// Numbers as numbers; the first-character check skips the regular expression for most text fields.
+const num = v => {
+  if (v === undefined) return v;
+  const c = v.charCodeAt(0);
+  return (c === 45 || (c >= 48 && c <= 57)) && /^-?\d+(\.\d+)?$/.test(v) ? Number(v) : v;
+};
 
-function parse(text) {
-  const out = { version: null, general: {}, sections: {} };
-  const lines = text.split(/\r?\n/);
-  const m = /^AWSTATS DATA FILE (\S+)/.exec(lines[0] || '');
-  if (!m) throw new Error('not an AWStats text data file (XML data files are not supported)');
-  out.version = m[1];
-  let name = null, cols = null, rows = null;
-  for (const line of lines) {
+const columns = name => (SCHEMA[name] !== undefined ? SCHEMA[name] : name.startsWith('SIDER_') ? SIDER_ERR : isGeo(name) ? GEO : null);
+
+// Calls fn with the fields of each line of a section (between BEGIN_ and END_).
+function eachLine(body, fn) {
+  for (let line of body.split('\n')) {
+    if (line.endsWith('\r')) line = line.slice(0, -1);
     if (!line || line[0] === '#') continue;
-    if (name === null) {
-      const b = /^BEGIN_(\S+)/.exec(line);
-      if (!b) continue;
-      name = b[1];
-      cols = SCHEMA[name] !== undefined ? SCHEMA[name] : name.startsWith('SIDER_') ? SIDER_ERR : isGeo(name) ? GEO : null;
-      rows = [];
-      continue;
+    fn(line.split(' ').filter(Boolean)); // fields are space separated; values never contain spaces
+  }
+}
+
+function toRow(name, cols, f) {
+  if (name === 'GENERAL') return f;
+  if (!cols) return f.map(num);
+  const r = {};
+  for (let i = 0; i < cols.length && i < f.length; i++) r[cols[i]] = i === 0 ? f[i] : num(f[i]);
+  if (KEY_SECTIONS.has(name)) r[cols[0]] = decodeKey(r[cols[0]]);
+  return r;
+}
+
+function parseRows(name, body) {
+  const cols = columns(name), rows = [];
+  eachLine(body, f => rows.push(toRow(name, cols, f)));
+  return rows;
+}
+
+// One section summed over data files (oldest first): rows with the same key (first column) are merged, numbers
+// added, lastVisit the latest and startLastVisit, lastPage and referrer from the newest file. Works on the
+// lines, so a key seen before costs no row object: a long range has millions of host lines.
+const MAX_KEYS = ['lastVisit'];
+const LATEST_KEYS = ['startLastVisit', 'lastPage', 'referrer'];
+function mergeRows(name, files) {
+  const cols = columns(name), out = [], idx = new Map(), decode = KEY_SECTIONS.has(name);
+  const ops = cols && cols.map(k => (MAX_KEYS.includes(k) ? 1 : LATEST_KEYS.includes(k) ? 2 : 0));
+  for (const d of files) d.lines(name, f => {
+    if (!cols) { out.push(f.map(num)); return; } // unknown section layout
+    const key = decode ? decodeKey(f[0]) : f[0];
+    const cur = idx.get(key);
+    if (!cur) { const r = toRow(name, cols, f); idx.set(key, r); out.push(r); return; }
+    for (let i = 1; i < cols.length && i < f.length; i++) {
+      const k = cols[i], v = num(f[i]);
+      if (ops[i] === 1) cur[k] = Math.max(cur[k] || 0, v || 0);
+      else if (ops[i] === 2) cur[k] = v;
+      else if (typeof v === 'number') cur[k] = (cur[k] || 0) + v;
     }
-    if (line === `END_${name}`) {
-      if (name === 'GENERAL') for (const [k, ...v] of rows) out.general[k] = v.length > 1 ? v.map(num) : num(v[0]);
-      else if (name !== 'MAP') out.sections[name] = rows;
-      name = null;
-      continue;
-    }
-    const f = line.split(' ').filter(Boolean); // fields are space separated; values never contain spaces
-    if (name === 'GENERAL' || name === 'MAP') { rows.push(f); continue; }
-    if (!cols) { rows.push(f.map(num)); continue; }
-    const r = {};
-    cols.forEach((c, i) => { if (f[i] !== undefined) r[c] = i === 0 ? f[i] : num(f[i]); });
-    if (KEY_SECTIONS.has(name)) r[cols[0]] = decodeKey(r[cols[0]]);
-    rows.push(r);
+  });
+  return out;
+}
+
+// Where each section's lines are in a data file (byte offsets), and its GENERAL section. Jumps from BEGIN_ to
+// END_ without reading the lines between, so a whole data directory is indexed quickly.
+function scan(buf) {
+  const m = /^AWSTATS DATA FILE (\S+)/.exec(buf.toString('latin1', 0, 256));
+  if (!m) throw new Error('not an AWStats text data file (XML data files are not supported)');
+  const out = { version: m[1], general: {}, ranges: new Map() };
+  let pos = 0;
+  while (pos < buf.length) {
+    let eol = buf.indexOf(10, pos);
+    if (eol < 0) eol = buf.length;
+    const b = buf[pos] === 66 && /^BEGIN_(\S+)/.exec(buf.toString('latin1', pos, Math.min(eol, pos + 256))); // 66: B
+    pos = eol + 1;
+    if (!b) continue;
+    const name = b[1];
+    let end = pos - 2; // the END_ line, alone on its line (as awstats.pl and the updater write it)
+    do end = buf.indexOf(`\nEND_${name}`, end + 1, 'latin1');
+    while (end >= 0 && !/^(\r?\n|$)/.test(buf.toString('latin1', end + 5 + name.length, end + 7 + name.length)));
+    if (end < 0) break; // unterminated section: ignored, like everything after it
+    if (name === 'GENERAL') for (const [k, ...v] of parseRows(name, buf.toString('utf8', pos, end))) out.general[k] = v.length > 1 ? v.map(num) : num(v[0]);
+    else if (name !== 'MAP') out.ranges.set(name, [pos, Math.max(pos, end)]); // empty: END_ right after BEGIN_
+    pos = buf.indexOf(10, end + 1) + 1 || buf.length;
   }
   return out;
+}
+
+// A whole data file, every section parsed.
+function parse(text) {
+  const buf = Buffer.from(text);
+  const { version, general, ranges } = scan(buf);
+  const sections = {};
+  for (const [name, [a, b]] of ranges) sections[name] = parseRows(name, buf.toString('utf8', a, b));
+  return { version, general, sections };
 }
 
 // awstatsMMYYYY.config.txt  (or awstatsMMYYYY.txt for the default config)
@@ -105,16 +159,36 @@ function listSites(dir) {
 const fileFor = (dir, site, ym) =>
   path.join(dir, `awstats${ym.slice(4)}${ym.slice(0, 4)}${site === 'default' ? '' : '.' + site}.txt`);
 
-// Cache parsed files; re-read when mtime changes (awstats.pl -update rewrites them).
-const cache = new Map();
+// Lines of one section, read from the file the index was made from (the updater replaces files by renaming,
+// so an open file never changes; a newer file is indexed again).
+function readRange(file, meta, name) {
+  const fd = fs.openSync(file, 'r');
+  try {
+    if (fs.fstatSync(fd).mtimeMs !== meta.mtimeMs) Object.assign(meta, scan(fs.readFileSync(fd)), { mtimeMs: fs.fstatSync(fd).mtimeMs });
+    const r = meta.ranges.get(name);
+    if (!r) return '';
+    const buf = Buffer.allocUnsafe(r[1] - r[0]);
+    fs.readSync(fd, buf, 0, buf.length, r[0]);
+    return buf.toString('utf8');
+  } finally { fs.closeSync(fd); }
+}
+
+// The index of every data file stays in memory (a few hundred bytes each); re-read when mtime changes.
+const index = new Map();
 function load(dir, site, ym) {
   const file = fileFor(dir, site, ym);
   const { mtimeMs } = fs.statSync(file);
-  const hit = cache.get(file);
+  const hit = index.get(file);
   if (hit && hit.mtimeMs === mtimeMs) return hit.data;
-  const data = parse(fs.readFileSync(file, 'utf8'));
-  cache.set(file, { mtimeMs, data });
+  const meta = { ...scan(fs.readFileSync(file)), mtimeMs };
+  // Sections are parsed on every access and not kept: callers merge them and keep only the result.
+  const sections = {};
+  for (const name of meta.ranges.keys()) Object.defineProperty(sections, name, { enumerable: true, get: () => parseRows(name, readRange(file, meta, name)) });
+  const lines = (name, fn) => eachLine(readRange(file, meta, name), fn);
+  const keys = name => { const out = []; lines(name, f => out.push(f[0])); return out; }; // first column as written
+  const data = { version: meta.version, get general() { return meta.general; }, sections, lines, keys };
+  index.set(file, { mtimeMs, data });
   return data;
 }
 
-module.exports = { parse, listSites, load, fileFor, decodeKey };
+module.exports = { parse, listSites, load, fileFor, decodeKey, mergeRows, MAX_KEYS };

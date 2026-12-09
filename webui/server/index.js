@@ -3,13 +3,13 @@ const http = require('http');
 const net = require('net');
 const fs = require('fs');
 const path = require('path');
-const { listSites, load } = require('./datafile');
+const { listSites, load, mergeRows, MAX_KEYS } = require('./datafile');
 const { forecast } = require('./forecast');
 const { logFileFromConf, logFiles, searchIp } = require('./logsearch');
 const L = require('./labels.json');
 const { report, views } = require('./reports');
 const mcp = require('./mcp');
-const { flag, audit, principal, rateLimited, secure } = require('./guard');
+const { flag, int, audit, principal, rateLimited, secure } = require('./guard');
 const OPENAPI = require('./openapi.json');
 
 const DATA_DIR = process.env.AWSTATS_DATA_DIR || path.join(__dirname, '../testdata/data');
@@ -59,15 +59,44 @@ const LABEL = {
 };
 
 // ---- aggregation over months -----------------------------------------------------------------
-const MAX_KEYS = ['lastVisit'];
-const LATEST_KEYS = ['startLastVisit', 'lastPage', 'referrer'];
+// Merged sections stay in memory while they fit in AWSTATS_CACHE_MB (default 256), least recently used out first.
+// Data files are not kept: parsed rows take several times the memory of the files, more than a small server has.
+const BUDGET = int('AWSTATS_CACHE_MB', 256) * 1024 * 1024;
+const ROW_BYTES = 200; // measured heap of a merged row
+const cache = new Map(); // key -> { value, size }, least recently used first
+let cached = 0;
+function cacheGet(key) {
+  const c = cache.get(key);
+  if (c) { cache.delete(key); cache.set(key, c); }
+  return c?.value;
+}
+function cachePut(key, value, size) {
+  cache.set(key, { value, size });
+  cached += size;
+  for (const [k, e] of cache) {
+    if (cached <= BUDGET || k === key) break;
+    cache.delete(k);
+    cached -= e.size;
+  }
+  return value;
+}
+
+// Rows of one section summed over months, labelled.
+function mergeSection(months, name) {
+  const out = mergeRows(name, months.map(m => m.data));
+  if (name === 'DAY') out.sort((a, b) => a.date.localeCompare(b.date));
+  if (LABEL[name]) for (const r of out) Object.assign(r, LABEL[name](Object.values(r)[0]));
+  return out;
+}
 
 // months: data files ({ ym, data }, oldest first), of one site or, for all sites, of several.
+// Each section is merged on first access only: a request for one report does not pay for the host list.
+let aggregates = 0;
 function aggregate(months) {
+  const id = ++aggregates; // its merged sections live in the cache above, merged again when evicted
   const general = { TotalVisits: 0, TotalUniqueSum: 0, MonthHostsKnown: 0, MonthHostsUnknown: 0, months: new Set(months.map(m => m.ym)).size, sites: new Set(months.map(m => m.site)).size, FirstTime: null, LastTime: null, LastUpdate: null };
   const max = (a, b) => (b && (a == null || b > a) ? b : a), min = (a, b) => (b && (a == null || b < a) ? b : a);
   const sections = {};
-  const index = {};
   for (const m of months) {
     const g = m.data.general;
     general.TotalVisits += g.TotalVisits || 0;
@@ -79,27 +108,33 @@ function aggregate(months) {
     general.LastUpdate = max(general.LastUpdate, Array.isArray(g.LastUpdate) ? g.LastUpdate[0] : g.LastUpdate);
     // exact only for one data file: a visitor counts once per month and per site
     if (months.length === 1) general.TotalUnique = g.TotalUnique;
-    for (const [name, rows] of Object.entries(m.data.sections)) {
-      const out = (sections[name] ||= []);
-      const idx = (index[name] ||= new Map());
-      for (const r of rows) {
-        if (Array.isArray(r)) { out.push(r); continue; } // unknown section layout
-        const key = Object.values(r)[0];
-        const cur = idx.get(key);
-        if (!cur) { const c = { ...r }; idx.set(key, c); out.push(c); continue; }
-        for (const [k, v] of Object.entries(r)) {
-          if (k === Object.keys(r)[0]) continue;
-          if (MAX_KEYS.includes(k)) cur[k] = Math.max(cur[k] || 0, v || 0);
-          else if (LATEST_KEYS.includes(k)) cur[k] = v;
-          else if (typeof v === 'number') cur[k] = (cur[k] || 0) + v;
-        }
-      }
+    for (const name in m.data.sections) {
+      if (Object.hasOwn(sections, name)) continue;
+      Object.defineProperty(sections, name, {
+        enumerable: true,
+        get() {
+          const key = `agg${id}|${name}`, hit = cacheGet(key);
+          if (hit) return hit;
+          const rows = mergeSection(months, name);
+          return cachePut(key, rows, rows.length * ROW_BYTES);
+        },
+      });
     }
   }
-  if (sections.DAY) sections.DAY.sort((a, b) => a.date.localeCompare(b.date));
   // Distinct hosts over the whole range and all its sites (AWStats' own "unique visitors" is per month and site).
-  general.DistinctHosts = sections.VISITOR ? sections.VISITOR.length : 0;
-  for (const [name, fn] of Object.entries(LABEL)) for (const r of sections[name] || []) Object.assign(r, fn(Object.values(r)[0]));
+  // Counted from the keys alone unless the host list is merged anyway.
+  let distinct;
+  Object.defineProperty(general, 'DistinctHosts', {
+    enumerable: true,
+    get() {
+      if (distinct === undefined) {
+        const merged = cacheGet(`agg${id}|VISITOR`);
+        if (merged) distinct = merged.length;
+        else { const keys = new Set(); for (const m of months) for (const k of m.data.keys('VISITOR')) keys.add(k); distinct = keys.size; }
+      }
+      return distinct;
+    },
+  });
   return { general, sections };
 }
 
@@ -204,7 +239,9 @@ function checkRequest(parts, q) {
   }
 }
 
-async function api(parts, q) {
+// Internal options of the MCP server: sections false leaves the top lists out of the summary, personal false
+// the reports with personal data out of the report list (it would otherwise merge every host of the period).
+async function api(parts, q, opts = {}) {
   checkRequest(parts, q);
   const sites = listSites(DATA_DIR);
   if (parts[0] === 'sites') return sites;
@@ -218,6 +255,7 @@ async function api(parts, q) {
   if (action === 'summary') {
     // Top lists only, so a busy site's 100k hosts do not end up in the browser at once.
     const { general, sections } = aggregateCached(site, rangeMonths(site, period, sites));
+    if (opts.sections === false) return { period, general, history: history(site, period, sites) };
     const out = {};
     for (const [name, rows] of Object.entries(sections)) {
       if (UNSORTED.has(name)) { out[name] = rows; continue; }
@@ -247,7 +285,7 @@ async function api(parts, q) {
   if (action === 'reports' || action === 'report') {
     const agg = aggregateCached(site, rangeMonths(site, period, sites));
     const ctx = { history: () => history(site, period, sites) };
-    if (action === 'reports') return { period, reports: views(agg.sections).map(id => ({ id, title: report(id).title, rows: report(id).rows(agg, ctx).length })) };
+    if (action === 'reports') return { period, reports: views(agg.sections).filter(id => opts.personal !== false || !report(id).personal).map(id => ({ id, title: report(id).title, rows: report(id).rows(agg, ctx).length })) };
     const def = report(arg);
     if (!def) throw httpError(404, `unknown report ${arg}: see /api/v1/{site}/reports`);
     let rows = def.rows(agg, ctx);

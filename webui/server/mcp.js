@@ -48,15 +48,12 @@ const TOOLS = [
     'Totals of a period (visits, unique visitors for a single month of one site, distinct hosts, first and last visit) and the '
     + 'monthly history (unique, visits, pages, hits, bandwidth) of the years the period touches.',
     { site, ...period }, ['site'],
-    async (api, a) => { const { period: p, general, history } = await api([a.site, 'summary'], qs({ period: a.period, from: a.from, to: a.to })); return { period: p, general, history }; }),
+    (api, a) => api([a.site, 'summary'], qs({ period: a.period, from: a.from, to: a.to }), { sections: false })),
   tool('list_views', 'Reports of a period',
     'The reports (views of the web interface) of a site with their row count for the period, e.g. daysofweek, hours, '
     + 'countries, cities, os, browsers, sessions, filetypes, urls, referer, refererse, keyphrases, errors, errors404, misc.',
     { site, ...period }, ['site'],
-    async (api, a) => {
-      const r = await api([a.site, 'reports'], qs({ period: a.period, from: a.from, to: a.to }));
-      return { ...r, reports: r.reports.filter(v => PERSONAL || !report(v.id).personal) };
-    }),
+    (api, a) => api([a.site, 'reports'], qs({ period: a.period, from: a.from, to: a.to }), { personal: PERSONAL })),
   tool('get_view', 'One report as the web interface shows it',
     'Rows of one report of the web interface over a period: labels resolved, OS and browsers grouped into families '
     + '(osdetail, browserdetail for versions), days of week averaged, origins and visit durations in order; every row has '
