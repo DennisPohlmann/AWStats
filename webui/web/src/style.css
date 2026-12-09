@@ -90,7 +90,6 @@ input[type=search] { min-width: 260px; }
 .menu-btn { width: 34px; padding: 0; place-items: center; }
 .menu-btn svg, .langmenu svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
 main { padding: 22px 28px 48px; display: grid; gap: 18px; max-width: 1360px; }
-main.loading { opacity: .55; transition: opacity .15s; }
 main.solo { margin: 40px auto; }
 
 .seg { display: inline-flex; background: var(--surface-2); border-radius: 10px; padding: 3px; gap: 2px; }
@@ -202,7 +201,9 @@ tfoot tr.avg td:first-child, tfoot tr.others td:first-child { color: var(--muted
 .tools { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin-bottom: 12px; }
 .muted { color: var(--muted); }
 .pager { display: flex; gap: 8px; align-items: center; justify-content: flex-end; margin-top: 10px; }
-.loading { opacity: .6; transition: opacity .15s; }
+/* a reload keeps the old content: dimmed, and breathing like the placeholder bars so it is clear that something happens */
+.loading { animation: busy-breathe 1.4s ease-in-out infinite alternate; }
+@keyframes busy-breathe { from { opacity: .75; } to { opacity: .3; } }
 .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 /* loading: grey placeholder bars that breathe, about a screen high so the page does not jump */
 .skeleton { animation: skel-breathe 1.4s ease-in-out infinite alternate; }
@@ -218,6 +219,7 @@ main > .skeleton { min-height: 70vh; background: var(--surface); border: 1px sol
 [aria-busy] > select { opacity: .55; cursor: progress; }
 @media (prefers-reduced-motion: reduce) {
   .skeleton { animation: none; }
+  .loading { animation: none; opacity: .55; }
   .pending { animation: none; border-top-color: color-mix(in srgb, var(--ink) 30%, transparent); }
 }
 .status { display: inline-flex; gap: 6px; align-items: center; font-family: var(--mono); font-size: 12.5px; }
