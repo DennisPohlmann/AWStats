@@ -131,7 +131,7 @@ AWSTATS_DATA_DIR=/var/lib/awstats AWSTATS_CONF_DIR=/etc/awstats npm start
 | `AWSTATS_MCP_ALLOWED_ORIGINS` | – | Comma-separated browser origins allowed to call `/mcp`, e.g. `https://app.example.com`; besides them only `localhost`. |
 | `AWSTATS_MCP_PERSONAL_DATA` | `false` | `true` lets the MCP tools return hosts, user names and mail addresses (`lookup_host`, sections `VISITOR`, `LOGIN`, `EMAILSENDER`, `EMAILRECEIVER`). |
 | `AWSTATS_MCP_MAX_RESULT` | `524288` | Largest tool result in bytes; larger ones are refused with a hint to narrow the request. |
-| `AWSTATS_RATE_LIMIT` | `300` | Requests a minute to `/api` and `/mcp` per user (basic auth user or bearer token, else address); more get 429. `0` switches it off. |
+| `AWSTATS_RATE_LIMIT` | `300` | Requests a minute to `/api` and `/mcp` per user (basic auth user or valid MCP bearer token, else address); more get 429. `0` switches it off. |
 | `AWSTATS_AUDIT_LOG` | `true` | One JSON line per API and MCP request on stderr (see [Security](#security)). |
 | `AWSTATS_ALLOWED_HOSTS` | – | Comma-separated host names the API answers to, besides `localhost` and IP addresses, e.g. `stats.example.com`. Other `Host` headers get 403, which blocks DNS rebinding. |
 

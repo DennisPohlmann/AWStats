@@ -1,5 +1,6 @@
 // Shared by the HTTP server and the MCP server: switches, the audit log and the rate limit.
 const crypto = require('crypto');
+const fs = require('fs');
 
 function flag(name, def) {
   const v = (process.env[name] || '').trim().toLowerCase();
@@ -25,14 +26,19 @@ function audit(event, fields) {
   process.stderr.write(JSON.stringify({ ts: new Date(now).toISOString(), event, ...fields }) + '\n');
 }
 
-// Who is asking: the user of the proxy's basic auth or the bearer token (as a hash), else the address.
+// MCP bearer token from the environment or, better, a file (Docker/Podman secret).
+const TOKEN = process.env.AWSTATS_MCP_TOKEN_FILE ? fs.readFileSync(process.env.AWSTATS_MCP_TOKEN_FILE, 'utf8').trim() : process.env.AWSTATS_MCP_TOKEN || '';
+const sameSecret = (a, b) => { const x = crypto.createHash('sha256').update(a).digest(), y = crypto.createHash('sha256').update(b).digest(); return crypto.timingSafeEqual(x, y); };
+
+// Who is asking: the user of the proxy's basic auth or the valid MCP bearer token (as a hash), else the address.
+// A bearer that is not the token counts as the address, so made-up tokens cannot open new rate limit buckets.
 function principal(req) {
   const [scheme, value = ''] = String(req.headers.authorization || '').split(' ');
   if (/^basic$/i.test(scheme)) {
     const user = Buffer.from(value, 'base64').toString('utf8').split(':')[0];
     if (/^[\w.@-]{1,64}$/.test(user)) return `user:${user}`;
   }
-  if (/^bearer$/i.test(scheme) && value) return `token:${crypto.createHash('sha256').update(value).digest('hex').slice(0, 12)}`;
+  if (/^bearer$/i.test(scheme) && TOKEN && sameSecret(value, TOKEN)) return `token:${crypto.createHash('sha256').update(value).digest('hex').slice(0, 12)}`;
   return `addr:${req.socket.remoteAddress}`;
 }
 
@@ -61,4 +67,4 @@ function secure(res, kind) {
   else res.setHeader('cache-control', 'no-store');
 }
 
-module.exports = { flag, int, audit, principal, rateLimited, secure };
+module.exports = { flag, int, audit, TOKEN, sameSecret, principal, rateLimited, secure };

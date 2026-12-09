@@ -2,6 +2,8 @@
 const test = require('node:test');
 const assert = require('node:assert');
 process.env.AWSTATS_RATE_LIMIT = '2';
+process.env.AWSTATS_MCP_TOKEN = 'good';
+delete process.env.AWSTATS_MCP_TOKEN_FILE;
 const { rateLimited, principal, audit } = require('../server/guard.js');
 
 test('rate limit per principal and one-minute window', () => {
@@ -16,8 +18,17 @@ test('rate limit per principal and one-minute window', () => {
 test('principal from basic auth, bearer token or address', () => {
   const req = authorization => ({ headers: { authorization }, socket: { remoteAddress: '127.0.0.1' } });
   assert.strictEqual(principal(req(`Basic ${Buffer.from('admin:secret').toString('base64')}`)), 'user:admin');
-  assert.match(principal(req('Bearer abc')), /^token:[0-9a-f]{12}$/);
+  assert.match(principal(req('Bearer good')), /^token:[0-9a-f]{12}$/);
+  assert.strictEqual(principal(req('Bearer abc')), 'addr:127.0.0.1'); // not the token
   assert.strictEqual(principal(req(undefined)), 'addr:127.0.0.1');
+});
+
+test('made-up bearer tokens share the address limit', () => {
+  const req = i => ({ headers: { authorization: `Bearer fake${i}` }, socket: { remoteAddress: '192.0.2.1' } });
+  const t = 2e12; // a fresh window
+  assert.strictEqual(rateLimited(principal(req(1)), t), 0);
+  assert.strictEqual(rateLimited(principal(req(2)), t), 0);
+  assert.ok(rateLimited(principal(req(3)), t) > 0); // 429
 });
 
 test('audit lines are JSON with ISO timestamps that never go back', () => {

@@ -3,10 +3,8 @@
 // (`node server/mcp.js`). It serves only the protocol revisions in AWSTATS_MCP_PROTOCOL_VERSIONS: the
 // stateless 2026-07-28 (server/discover, per-request _meta) and/or the initialize handshake of
 // 2025-11-25 and 2025-06-18, without sessions. Hardened along the CIS MCP Server Benchmark 1.0.0.
-const crypto = require('crypto');
-const fs = require('fs');
 const readline = require('readline');
-const { flag, int, audit, principal } = require('./guard');
+const { flag, int, audit, TOKEN, sameSecret, principal } = require('./guard');
 const { report } = require('./reports');
 
 const MODERN = '2026-07-28';
@@ -224,9 +222,6 @@ async function handle(msg, ctx = {}) {
 }
 
 // ---- Streamable HTTP (POST /mcp) ------------------------------------------------------------------
-// Bearer token from the environment or, better, a file (Docker/Podman secret).
-const TOKEN = process.env.AWSTATS_MCP_TOKEN_FILE ? fs.readFileSync(process.env.AWSTATS_MCP_TOKEN_FILE, 'utf8').trim() : process.env.AWSTATS_MCP_TOKEN || '';
-const sameSecret = (a, b) => { const x = crypto.createHash('sha256').update(a).digest(), y = crypto.createHash('sha256').update(b).digest(); return crypto.timingSafeEqual(x, y); };
 // Origins a browser may call from: localhost and AWSTATS_MCP_ALLOWED_ORIGINS (e.g. https://app.example.com).
 const ORIGINS = (process.env.AWSTATS_MCP_ALLOWED_ORIGINS || '').split(',').map(o => o.trim().toLowerCase().replace(/\/$/, '')).filter(Boolean);
 function originAllowed(origin) {
