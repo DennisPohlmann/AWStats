@@ -140,10 +140,10 @@ jobs:
           GIT_AUTHOR_EMAIL: 41898282+github-actions[bot]@users.noreply.github.com
           GIT_COMMITTER_NAME: github-actions[bot]
           GIT_COMMITTER_EMAIL: 41898282+github-actions[bot]@users.noreply.github.com
-        # semantic-release and its plugins as pinned in .github/release/package-lock.json
+        # semantic-release (core and plugins) as pinned in .github/release/package-lock.json
         run: |
           npm ci --prefix .github/release --ignore-scripts --no-audit --no-fund
-          .github/release/node_modules/.bin/semantic-release
+          node .github/release/release.mjs
 
   # Two images from the Dockerfile: web (ghcr.io/<owner>/awstats) and
   # updater (ghcr.io/<owner>/awstats-updater).

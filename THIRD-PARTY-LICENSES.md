@@ -76,5 +76,5 @@ to every release lists all packages of the image.
 
 ## Release and CI tooling
 
-semantic-release and its plugins (MIT) are used only in CI
+semantic-release (its core and plugins, MIT) is used only in CI
 (`.github/release/`) and are not shipped.

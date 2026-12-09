@@ -70,6 +70,10 @@ by hand. The type of a commit decides the next version:
 | `feat!: ...` or a `BREAKING CHANGE:` footer | major release |
 | `docs:`, `chore:`, `ci:`, `test:`, `refactor:`, `build:` | no release |
 
+To see what the next release would be, run `npm ci --prefix .github/release`
+and `node .github/release/release.mjs` from the repository root (Node.js
+26.13 or newer, push access to the repository): outside CI it is a dry run.
+
 Every push builds and tests; a release is only made by hand from `main`
 (Actions -> build -> Run workflow with "release" ticked). It tags the
 version, writes CHANGELOG.md, publishes the GitHub release with the updater
