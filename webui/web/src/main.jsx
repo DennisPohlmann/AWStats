@@ -75,7 +75,7 @@ function PeriodPicker({ months, period, set, busy }) {
     <div className="period" role="group" aria-label={t('Reported period')} aria-busy={slow || undefined}>
       <select aria-label={t('Period type')} value={period.kind}
         onChange={e => set(e.target.value === 'month' ? 'cm' : e.target.value === 'year' ? 'cy' : `r${period.from}-${period.to}`)}>
-        <option value="month">{t('Month')}</option><option value="year">{t('Year')}</option><option value="range">{t('Time range')}</option>
+        <option value="month">{t('Month')}</option><option value="year">{t('Year')}</option><option value="range">{t('Custom range')}</option>
       </select>
       {period.kind === 'range' ? (
         <>
@@ -120,34 +120,35 @@ function menu(d) {
   const errs = R.errorPages(d || { sections: {} }).filter(k => k === 'SIDER_404' || R.has(s[k]));
   return [
     { items: [{ id: 'summary', label: t('Summary') }] },
-    { group: t('When'), icon: 'clock', items: [
+    { group: t('Over time'), icon: 'clock', items: [
       { id: 'month', label: t('Monthly history') }, { id: 'daysofmonth', label: t('Days of month') },
       { id: 'daysofweek', label: t('Days of week') }, { id: 'hours', label: t('Hours') }] },
-    { group: t('Who'), icon: 'user', items: [
+    { group: t('Visitors'), icon: 'user', items: [
       { id: 'countries', label: t('Countries'), subs: [['alldomains', t('Full list')], ...geo.map(k => (/city/.test(k) ? ['cities', t('Cities')] : ['regions', t('Regions')]))] },
-      { id: 'visitors', label: t('Hosts'), subs: [['allhosts', t('Full list')], ['lasthosts', t('Last visit')], ['unknownip', t('Unresolved IP Address')]] },
+      { id: 'visitors', label: t('Hosts'), subs: [['allhosts', t('Full list')], ['lasthosts', t('Last visit')], ['unknownip', t('Unresolved IP addresses')]] },
       { id: 'logins', label: t('Authenticated users'), subs: [['alllogins', t('Full list')], ['lastlogins', t('Last visit')]] },
-      { id: 'robots', label: t('Robots/Spiders visitors'), subs: [['allrobots', t('Full list')], ['lastrobots', t('Last visit')]] },
-      R.has(s.WORMS) && { id: 'worms', label: t('Worm/Virus attacks') },
+      { id: 'robots', label: t('Robots and spiders'), subs: [['allrobots', t('Full list')], ['lastrobots', t('Last visit')]] },
+      R.has(s.WORMS) && { id: 'worms', label: t('Worm and virus attacks') },
       R.has(s.EMAILSENDER) && { id: 'emailsenders', label: t('Email senders') },
       R.has(s.EMAILRECEIVER) && { id: 'emailreceivers', label: t('Email receivers') }] },
-    { group: t('Navigation'), icon: 'compass', items: [
-      { id: 'sessions', label: t('Visits duration') },
+    { group: t('Content'), icon: 'compass', items: [
+      { id: 'sessions', label: t('Visit duration') },
       R.has(s.FILESIZE) && { id: 'filesizes', label: t('Request size') },
       R.has(s.REQUESTTIME) && { id: 'requesttimes', label: t('Request time') },
       { id: 'filetypes', label: t('File type') },
       { id: 'downloads', label: t('Downloads'), subs: [['downloads', t('Full list')]] },
-      { id: 'urls', label: t('Pages-URL'), subs: [['urldetail', t('Full list')], ['urlentry', t('Entry')], ['urlexit', t('Exit')]] },
-      { id: 'os', label: t('Operating Systems'), subs: [['osdetail', t('Versions')], ['unknownos', t('Unknown')]] },
+      { id: 'urls', label: t('Pages'), subs: [['urldetail', t('Full list')], ['urlentry', t('Entry pages')], ['urlexit', t('Exit pages')]] }] },
+    { group: t('Technology'), icon: 'screen', items: [
+      { id: 'os', label: t('Operating systems'), subs: [['osdetail', t('Versions')], ['unknownos', t('Unknown')]] },
       { id: 'browsers', label: t('Browsers'), subs: [['browserdetail', t('Versions')], ['unknownbrowser', t('Unknown')]] },
       { id: 'screensizes', label: t('Screen sizes') }] },
-    { group: t('Referrers'), icon: 'reply', items: [
-      { id: 'referer', label: t('Origin'), subs: [['refererse', t('Referring search engines')], ['refererpages', t('Referring sites')]] },
-      { id: 'keys', label: t('Search'), subs: [['keyphrases', t('Search Keyphrases')], ['keywords', t('Search Keywords')]] }] },
-    { group: t('Others'), icon: 'more', items: [
-      { id: 'compression', label: t('Web compression') }, { id: 'misc', label: t('Miscellaneous') },
-      { id: 'errors', label: t('HTTP Status codes'), subs: errs.map(k => [`errors${k.slice(6)}`, k === 'SIDER_404' ? t('Pages not found') : t('Error Hits ({code})', { code: k.slice(6) })]) },
-      R.has(s.CLUSTER) && { id: 'clusters', label: t('Cluster') }] },
+    { group: t('Traffic sources'), icon: 'reply', items: [
+      { id: 'referer', label: t('Channels'), subs: [['refererse', t('Search engines')], ['refererpages', t('Referring sites')]] },
+      { id: 'keys', label: t('Search terms'), subs: [['keyphrases', t('Search phrases')], ['keywords', t('Keywords')]] }] },
+    { group: t('More'), icon: 'more', items: [
+      { id: 'compression', label: t('Compression') }, { id: 'misc', label: t('Miscellaneous') },
+      { id: 'errors', label: t('HTTP status codes'), subs: errs.map(k => [`errors${k.slice(6)}`, k === 'SIDER_404' ? t('Pages not found') : t('Pages with status {code}', { code: k.slice(6) })]) },
+      R.has(s.CLUSTER) && { id: 'clusters', label: t('Clusters') }] },
     { group: t('Extras'), icon: 'sparkle', items: [{ view: 'forecast', label: t('Forecast') }] },
   ].map(g => ({ ...g, items: g.items.filter(Boolean) }));
 }
@@ -287,7 +288,7 @@ function App() {
     if (view === 'host') return { title: t('Hosts'), sub: q.get('host'), back: 'visitors', body: <HostDetail key={q.get('host')} site={activeSite} host={q.get('host')} c={c} /> };
     if (view === 'osdetail' || view === 'browserdetail') {
       const os = view === 'osdetail';
-      return { title: os ? t('Operating Systems') : t('Browsers'), sub: t('Versions'), back: os ? 'os' : 'browsers', body: <Versions kind={os ? 'os' : 'browser'} site={activeSite} from={from} to={to} /> };
+      return { title: os ? t('Operating systems') : t('Browsers'), sub: t('Versions'), back: os ? 'os' : 'browsers', body: <Versions kind={os ? 'os' : 'browser'} site={activeSite} from={from} to={to} /> };
     }
     const l = listFor(view, d);
     return l && { title: l.title(), sub: l.sub(), back: l.back, body: <FullList key={view} list={l} site={activeSite} from={from} to={to} go={go} /> };

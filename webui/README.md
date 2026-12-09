@@ -15,18 +15,20 @@ Screenshots of the interface, the API reference and the MCP server: [README.md](
 ## Features
 
 The interface has every report of the classic AWStats page, in the same
-order and under the same menu on the left, with a fresh design:
+order and in a menu on the left like the classic one, with a fresh design and
+clearer names for the menu groups and reports:
 
 - **Summary:** reported period, first and last visit, unique visitors, visits, pages, hits and bandwidth with the per-visit ratios, and the "not viewed" traffic (robots, worms, special status codes).
-- **When:** monthly history (always the whole year; for more than one year one row per year that opens to its months), days of month, days of week and hours, each as chart and table.
-- **Who:** countries with flags and a world map shaded by visitors with +/- zoom buttons (full list; cities when the updater has an IP geolocation database, see [IP geolocation](../README.md#ip-geolocation), and regions and cities from the GeoIP plugins of `awstats.pl`), hosts (full list, last visit, unresolved IP addresses), authenticated users, robots/spiders, and worms and mail senders/receivers when the data has them.
-- **Navigation:** visits duration, request size and request time (when recorded), file types, downloads, pages-URL (full list, entry, exit), operating systems and browsers grouped into families with icons (versions, unknown user agents), screen sizes.
-- **Referrers:** origin with the top referring search engines and sites, search keyphrases and keywords (each with its full list).
-- **Others:** web compression, miscellaneous, HTTP status codes and the pages behind 404 (and 400/403 when they occur), clusters.
+- **Over time:** monthly history (always the whole year; for more than one year one row per year that opens to its months), days of month, days of week and hours, each as chart and table.
+- **Visitors:** countries with flags and a world map shaded by visitors with +/- zoom buttons (full list; cities when the updater has an IP geolocation database, see [IP geolocation](../README.md#ip-geolocation), and regions and cities from the GeoIP plugins of `awstats.pl`), hosts (full list, last visit, unresolved IP addresses), authenticated users, robots and spiders, and worms and mail senders/receivers when the data has them.
+- **Content:** visit duration, request size and request time (when recorded), file types, downloads, pages (full list, entry pages, exit pages).
+- **Technology:** operating systems and browsers grouped into families with icons (versions, unknown user agents), screen sizes.
+- **Traffic sources:** channels (direct access, search engines, other websites, pages of the same site) with the top search engines and referring sites, search terms as phrases and keywords (each with its full list).
+- **More:** compression, miscellaneous, HTTP status codes and the pages behind 404 (and 400/403 when they occur), clusters.
 - **Hosts in detail:** a click on a host shows its monthly values from AWStats and every single request from the raw logs, rotated `.gz` files included.
 - **Forecast:** Holt-Winters with trend and weekly pattern, 14, 30 or 90 days ahead, with a 95 % band.
 - Every table, the full lists included, sorts by a click on a column header (or Enter/Space on it): numbers start with the largest, text from A to Z, and a second click turns the order; an arrow marks the sorted column. Full lists are sorted on the server, so the order covers every entry, not just the page shown; there, countries sort by their English name.
-- Periods are picked like Grafana's time picker: first Month, Year or Time range, then a quick range (current month, last month, last 3 or 12 months; current year, last 3 years, all time), a single month or year, or any from–to range of months. Quick ranges follow the calendar, so a bookmarked "last 3 months" stays relative (`?period=3m`). Every page and report has its own URL (`?view=…`, `#…`).
+- Periods are picked like Grafana's time picker: first Month, Year or Custom range, then a quick range (current month, last month, last 3 or 12 months; current year, last 3 years, all time), a single month or year, or any from–to range of months. Quick ranges follow the calendar, so a bookmarked "last 3 months" stays relative (`?period=3m`). Every page and report has its own URL (`?view=…`, `#…`).
 - While data loads for longer than a moment (long periods, All sites, full lists, the log search), grey placeholder bars that slowly "breathe" stand in for content that is not there yet, and a reload (other period, site or filter) keeps the old values dimmed and breathing the same way until the new ones are in; a small spinner ring next to the period picker or the list filter shows that it is working. Fast answers show none of this, so nothing flickers.
 - 21 languages (the browser language decides, the language menu in the header overrides it; Arabic is laid out right to left, and browsers do not offer to machine-translate the page), light and dark mode, phone and tablet layout (menu as a drawer, tables that scroll sideways under a fixed first column, touch-sized controls).
 - Several sites: every config with data files shows up in the site selector, in the menu and, with more than one site, as the page title in the header. "All sites" sums the reports of every site and is shown until another site is picked (see [All sites](#all-sites)).
@@ -57,6 +59,11 @@ listed in `LANGS` in `web/src/i18n.js` with its own name, its locale for
 numbers and dates and, for a right-to-left language, `dir: 'rtl'`. `npm test`
 fails when a translation misses a text, keeps one the interface no longer uses,
 or a language in the menu has no file.
+
+Texts use the common terms of web analytics (unique visitors, entry pages,
+channels, search terms) rather than literal translations of the English; as
+the English text is the key, changing it means renaming the key in every
+translation.
 
 Languages: English, Deutsch, Русский, Español, Français, Português, Nederlands,
 Dansk, Polski, Português (Brasil), Српски, 繁體中文, 简体中文, 日本語, 한국어,
@@ -262,9 +269,9 @@ API, so it goes off with it.
 
 "All sites" in the site selector, the site `*` in the API and the MCP tools,
 sums the reports of every site month by month: visits, pages, hits,
-bandwidth, countries, pages-URL, browsers and every other list add up, rows
+bandwidth, countries, pages, browsers and every other list add up, rows
 with the same key (the same country, browser, URL ...) become one row, and the
-period covers the months of all sites. AWStats stores the URLs of pages-URL
+period covers the months of all sites. AWStats stores the URLs of pages
 as paths without the host name, so the same path on two sites (`/`) becomes
 one row.
 

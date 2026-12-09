@@ -124,7 +124,7 @@ export function donutOption(c, rows, { label = r => r.label || r.id, value = r =
   const sorted = rows.filter(r => value(r) > 0).sort((a, b) => value(b) - value(a));
   const top = sorted.slice(0, 5).map((r, i) => ({ name: label(r), value: value(r), itemStyle: { color: c.series[i] } }));
   const rest = all != null ? all - top.reduce((s, d) => s + d.value, 0) : sorted.slice(5).reduce((s, r) => s + value(r), 0);
-  if (rest > 0) top.push({ name: t('Others'), value: rest, itemStyle: { color: c.other } });
+  if (rest > 0) top.push({ name: t('Other'), value: rest, itemStyle: { color: c.other } });
   const total = top.reduce((s, d) => s + d.value, 0);
   return { baseOption: {
     tooltip: { ...tooltipBase(c), trigger: 'item', formatter: p => `<b>${esc(fmt(p.value))}</b> (${esc(pct(p.value, total))})<div style="color:${c.ink2}">${esc(p.name)}</div>` },

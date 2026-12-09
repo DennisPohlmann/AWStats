@@ -125,6 +125,7 @@ main.solo { margin: 40px auto; }
 .ico-arrow { --ico: url(./img/arrow.webp); }
 .ico-chevron { --ico: url(./img/chevron.webp); }
 .ico-updown { --ico: url(./img/updown.webp); }
+.ico-screen { --ico: url(./img/screen.webp); }
 .ico-globe { --ico: url(./img/globe.webp); }
 .arrow.back { transform: scaleX(-1); }
 [dir=rtl] .arrow { transform: scaleX(-1); }

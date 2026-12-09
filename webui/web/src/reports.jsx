@@ -14,7 +14,7 @@ const has = s => rowsOf(s).length > 0;
 
 // "Others" row: what the section holds beyond the rows shown.
 function othersRow(s, shown, keys) {
-  const r = { _cls: 'others', _label: t('Others') };
+  const r = { _cls: 'others', _label: t('Other') };
   let any = false;
   for (const k of keys) { r[k] = sumOf(s, k) - shown.reduce((a, x) => a + (x[k] || 0), 0); if (r[k] > 0) any = true; }
   return totalOf(s) > shown.length && any ? r : null;
@@ -180,7 +180,7 @@ export function Countries({ d, c, go }) {
   const max = maxOf(top, ['pages', 'hits', 'bandwidth']);
   const geo = Object.keys(d.sections).filter(k => /^PLUGIN_geoip\w*_(region|city)/.test(k));
   return (
-    <Section id="countries" title={t('Visitors domains/countries')}
+    <Section id="countries" title={t('Countries')}
       links={[{ label: t('Full list'), onClick: () => go('alldomains') }, ...geo.map(k => ({ label: /city/.test(k) ? t('Cities') : t('Regions'), onClick: () => go(/city/.test(k) ? 'cities' : 'regions') }))]}>
       <Suspense fallback={<div className="chart map" />}><WorldMap rows={rowsOf(s)} c={c} /></Suspense>
       <Table rows={top} keyFn={r => r.id} cols={countryCols(s, max)} foot={[othersRow(s, top, ['pages', 'hits', 'bandwidth'])].filter(Boolean)} />
@@ -202,7 +202,7 @@ export function Hosts({ d, go }) {
   const max = maxOf(top, ['pages', 'hits', 'bandwidth']);
   return (
     <Section id="visitors" title={t('Hosts')}
-      links={[{ label: t('Full list'), onClick: () => go('allhosts') }, { label: t('Last visit'), onClick: () => go('lasthosts') }, { label: t('Unresolved IP Address'), onClick: () => go('unknownip') }]}
+      links={[{ label: t('Full list'), onClick: () => go('allhosts') }, { label: t('Last visit'), onClick: () => go('lasthosts') }, { label: t('Unresolved IP addresses'), onClick: () => go('unknownip') }]}
       sub={t('{known} known, {unknown} unknown (unresolved IP) · {unique} unique visitors', { known: n(g.MonthHostsKnown), unknown: n(g.MonthHostsUnknown), unique: n(g.TotalUnique ?? g.DistinctHosts) })}>
       <Table rows={top} keyFn={r => r.host} onRow={r => go('host', { host: r.host })} cols={hostCols(max)}
         foot={[othersRow(s, top, ['pages', 'hits', 'bandwidth'])].filter(Boolean)} />
@@ -225,7 +225,7 @@ export function Logins({ d, go }) {
 }
 
 export const robotCols = (s, max) => [
-  nameCol(t('Robots/Spiders visitors'), r => r.label, 'label'),
+  nameCol(t('Robots and spiders'), r => r.label, 'label'),
   { key: 'hits', label: <MH k="hits">{t('Hits')}</MH>, num: true, render: r => <>{n(r.hits)}{r.robotsTxtHits ? <span className="muted"> +{n(r.robotsTxtHits)}</span> : ''}</> },
   share('hits', sumOf(s, 'hits')), metric('bandwidth', t('Bandwidth'), bytes), { key: 'lastVisit', label: t('Last visit'), fmt: when },
   ...(max ? [barsCol(['hits', 'bandwidth'], max)] : []),
@@ -234,7 +234,7 @@ export function Robots({ d, go }) {
   const s = d.sections.ROBOT;
   const top = rowsOf(s).slice(0, TOP);
   return (
-    <Section id="robots" title={t('Robots/Spiders visitors')} links={[{ label: t('Full list'), onClick: () => go('allrobots') }, { label: t('Last visit'), onClick: () => go('lastrobots') }]}
+    <Section id="robots" title={t('Robots and spiders')} links={[{ label: t('Full list'), onClick: () => go('allrobots') }, { label: t('Last visit'), onClick: () => go('lastrobots') }]}
       sub={t('{count} different robots', { count: n(totalOf(s)) })}>
       <Table rows={top} keyFn={r => r.id} cols={robotCols(s, maxOf(top, ['hits', 'bandwidth']))} foot={[othersRow(s, top, ['hits', 'bandwidth'])].filter(Boolean)} />
       <p className="foot">{t('Robots shown here gave hits or traffic “not viewed” by visitors, so they are not included in other charts. Numbers after + are successful hits on “robots.txt” files.')}</p>
@@ -245,7 +245,7 @@ export function Robots({ d, go }) {
 export function Worms({ d }) {
   const s = d.sections.WORMS;
   return (
-    <Section id="worms" title={t('Worm/Virus attacks')} sub={t('{count} different worms', { count: n(totalOf(s)) })}>
+    <Section id="worms" title={t('Worm and virus attacks')} sub={t('{count} different worms', { count: n(totalOf(s)) })}>
       <Table rows={rowsOf(s)} keyFn={r => r.id} initialSort={{ key: 'hits', dir: -1 }} cols={[
         { key: 'label', label: t('Worms') }, metric('hits', t('Hits')), metric('bandwidth', t('Bandwidth'), bytes), { key: 'lastVisit', label: t('Last visit'), fmt: when }]} />
       <p className="foot">{t('Worms shown here gave hits or traffic “not viewed” by visitors, so they are not included in other charts.')}</p>
@@ -275,11 +275,11 @@ export function Sessions({ d, c }) {
   const rows = SESSIONS.map(k => ({ range: range(k), visits: by[k] || 0 }));
   if (total > counted) rows.push({ range: t('Unknown'), visits: total - counted, _unknown: true });
   return (
-    <Section id="sessions" title={t('Visits duration')} sub={t('Number of visits: {visits} · Average: {avg} s', { visits: n(total), avg: average == null ? '?' : n(average) })}>
+    <Section id="sessions" title={t('Visit duration')} sub={t('Number of visits: {visits} · Average: {avg} s', { visits: n(total), avg: average == null ? '?' : n(average) })}>
       <div className="split">
-        <EChart label={t('Visits duration')} option={barOption(c, { x: rows.map(r => r.range), y: rows.map(r => r.visits), name: t('Number of visits'), horizontal: true, color: c.m.visits })} />
+        <EChart label={t('Visit duration')} option={barOption(c, { x: rows.map(r => r.range), y: rows.map(r => r.visits), name: t('Number of visits'), horizontal: true, color: c.m.visits })} />
         <Table rows={rows} keyFn={r => r.range} cols={[
-          { key: 'range', label: t('Visits duration'), sortVal: r => rows.indexOf(r), render: r => <span className={r._unknown ? 'muted' : ''}>{r.range}</span> },
+          { key: 'range', label: t('Visit duration'), sortVal: r => rows.indexOf(r), render: r => <span className={r._unknown ? 'muted' : ''}>{r.range}</span> },
           metric('visits', t('Number of visits')), { key: 'p', label: t('Percent'), num: true, sortKey: 'visits', render: r => (r.visits ? pct(r.visits, total) : '') }]} />
       </div>
     </Section>
@@ -313,7 +313,7 @@ export function FileTypes({ d, c }) {
 }
 
 export const downloadCols = max => [
-  nameCol(t('Downloads'), r => <span className="url">{r.url}</span>, 'url'), metric('hits', t('Hits')), metric('hits206', t('206 Hits')),
+  nameCol(t('Downloads'), r => <span className="url">{r.url}</span>, 'url'), metric('hits', t('Hits')), metric('hits206', t('Partial hits (206)')),
   metric('bandwidth', t('Bandwidth'), bytes), { key: 'avg', label: t('Average size'), num: true, sortVal: r => (r.hits ? r.bandwidth / r.hits : 0), render: r => (r.hits ? bytes(r.bandwidth / r.hits) : '') },
   ...(max ? [barsCol(['hits', 'bandwidth'], max)] : []),
 ];
@@ -328,16 +328,16 @@ export function Downloads({ d, go }) {
 }
 
 export const pageCols = max => [
-  nameCol(t('Pages-URL'), r => <span className="url">{r.url}</span>, 'url'), metric('pages', t('Viewed')),
+  nameCol(t('Page'), r => <span className="url">{r.url}</span>, 'url'), metric('pages', t('Views')),
   { key: 'avg', label: t('Average size'), num: true, sortVal: r => (r.pages ? r.bandwidth / r.pages : 0), render: r => (r.pages ? bytes(r.bandwidth / r.pages) : '') },
-  metric('entry', t('Entry')), metric('exit', t('Exit')), ...(max ? [barsCol(['pages', 'bandwidth'], max)] : []),
+  metric('entry', t('Entries')), metric('exit', t('Exits')), ...(max ? [barsCol(['pages', 'bandwidth'], max)] : []),
 ];
 export function PagesUrl({ d, go }) {
   const s = d.sections.SIDER;
   const top = rowsOf(s).slice(0, TOP);
   return (
-    <Section id="urls" title={t('Pages-URL')} sub={t('{count} different pages-url', { count: n(totalOf(s)) })}
-      links={[{ label: t('Full list'), onClick: () => go('urldetail') }, { label: t('Entry'), onClick: () => go('urlentry') }, { label: t('Exit'), onClick: () => go('urlexit') }]}>
+    <Section id="urls" title={t('Pages')} sub={t('{count} different pages', { count: n(totalOf(s)) })}
+      links={[{ label: t('Full list'), onClick: () => go('urldetail') }, { label: t('Entry pages'), onClick: () => go('urlentry') }, { label: t('Exit pages'), onClick: () => go('urlexit') }]}>
       <Table rows={top} keyFn={r => r.url} cols={pageCols(maxOf(top, ['pages', 'bandwidth']))} foot={[othersRow(s, top, ['pages', 'bandwidth', 'entry', 'exit'])].filter(Boolean)} />
     </Section>
   );
@@ -361,7 +361,7 @@ function FamilyReport({ d, c, go, id, section, title, kind, links }) {
   const top = fam.slice(0, TOP);
   const pages = sumOf(s, 'pages'), hits = sumOf(s, 'hits');
   const Icon = kind === 'os' ? OsIcon : BrowserIcon;
-  const rest = fam.slice(TOP).reduce((a, r) => ({ ...a, pages: a.pages + r.pages, hits: a.hits + r.hits }), { _cls: 'others', _label: t('Others'), pages: 0, hits: 0 });
+  const rest = fam.slice(TOP).reduce((a, r) => ({ ...a, pages: a.pages + r.pages, hits: a.hits + r.hits }), { _cls: 'others', _label: t('Other'), pages: 0, hits: 0 });
   return (
     <Section id={id} title={title} links={links.map(([label, view]) => ({ label, onClick: () => go(view) }))}>
       <div className="split donut">
@@ -374,7 +374,7 @@ function FamilyReport({ d, c, go, id, section, title, kind, links }) {
     </Section>
   );
 }
-export const OperatingSystems = p => <FamilyReport {...p} id="os" section="OS" kind="os" title={t('Operating Systems')} links={[[t('Versions'), 'osdetail'], [t('Unknown'), 'unknownos']]} />;
+export const OperatingSystems = p => <FamilyReport {...p} id="os" section="OS" kind="os" title={t('Operating systems')} links={[[t('Versions'), 'osdetail'], [t('Unknown'), 'unknownos']]} />;
 export const Browsers = p => <FamilyReport {...p} id="browsers" section="BROWSER" kind="browser" title={t('Browsers')} links={[[t('Versions'), 'browserdetail'], [t('Unknown'), 'unknownbrowser']]} />;
 
 export function ScreenSizes({ d }) {
@@ -390,11 +390,11 @@ export function ScreenSizes({ d }) {
 
 // ---- Referrers ---------------------------------------------------------------------------------
 const ORIGINS = () => [
-  ['From0', t('Direct address / Bookmark / Link in email…')], ['From2', t('Links from an Internet Search Engine')],
-  ['From3', t('Links from an external page (other web sites except search engines)')], ['From4', t('Links from an internal page (other page on same site)')],
-  ['From5', t('Links from a NewsGroup')], ['From1', t('Unknown Origin')],
+  ['From0', t('Direct access (typed address, bookmark, link in an email)')], ['From2', t('Links from a search engine')],
+  ['From3', t('Links from other websites (not search engines)')], ['From4', t('Links from other pages of this site')],
+  ['From5', t('Links from a newsgroup')], ['From1', t('Unknown origin')],
 ];
-export const seCols = s => [nameCol(t('Referring search engines'), r => r.label, 'label'), metric('pages', t('Pages')), share('pages', sumOf(s, 'pages')), metric('hits', t('Hits')), share('hits', sumOf(s, 'hits'))];
+export const seCols = s => [nameCol(t('Search engines'), r => r.label, 'label'), metric('pages', t('Pages')), share('pages', sumOf(s, 'pages')), metric('hits', t('Hits')), share('hits', sumOf(s, 'hits'))];
 export const refCols = s => [nameCol(t('Referring sites'), r => <a className="url" href={/^https?:\/\//.test(r.url) ? r.url : undefined} target="_blank" rel="noopener noreferrer nofollow">{r.url}</a>, 'url'),
   metric('pages', t('Pages')), share('pages', sumOf(s, 'pages')), metric('hits', t('Hits')), share('hits', sumOf(s, 'hits'))];
 
@@ -405,13 +405,13 @@ export function Origin({ d, go }) {
   const pages = rows.reduce((a, r) => a + r.pages, 0), hits = rows.reduce((a, r) => a + r.hits, 0);
   const se = rowsOf(s.SEREFERRALS).slice(0, TOP), refs = rowsOf(s.PAGEREFS).slice(0, TOP);
   return (
-    <Section id="referer" title={t('Connect to site from')}
-      links={[{ label: t('Referring search engines'), onClick: () => go('refererse') }, { label: t('Referring sites'), onClick: () => go('refererpages') }]}>
+    <Section id="referer" title={t('Channels')}
+      links={[{ label: t('Search engines'), onClick: () => go('refererse') }, { label: t('Referring sites'), onClick: () => go('refererpages') }]}>
       <Table rows={rows} keyFn={r => r.id} cols={[
-        { key: 'label', label: t('Origin') }, metric('pages', t('Pages')), share('pages', pages), metric('hits', t('Hits')), share('hits', hits),
+        { key: 'label', label: t('Channel') }, metric('pages', t('Pages')), share('pages', pages), metric('hits', t('Hits')), share('hits', hits),
         barsCol(['pages', 'hits'], maxOf(rows, ['pages', 'hits']))]} />
       <div className="split">
-        <div><h3>{t('{count} different referring search engines', { count: n(totalOf(s.SEREFERRALS)) })}</h3>
+        <div><h3>{t('{count} different search engines', { count: n(totalOf(s.SEREFERRALS)) })}</h3>
           <Table rows={se} keyFn={r => r.id} cols={seCols(s.SEREFERRALS)} foot={[othersRow(s.SEREFERRALS, se, ['pages', 'hits'])].filter(Boolean)} /></div>
         <div><h3>{t('{count} different referring sites', { count: n(totalOf(s.PAGEREFS)) })}</h3>
           <Table rows={refs} keyFn={r => r.url} cols={refCols(s.PAGEREFS)} foot={[othersRow(s.PAGEREFS, refs, ['pages', 'hits'])].filter(Boolean)} /></div>
@@ -421,18 +421,18 @@ export function Origin({ d, go }) {
 }
 
 export const phraseCols = (s, key, label) => [
-  nameCol(label, r => r[key], key), metric('count', t('Search')), share('count', sumOf(s, 'count')),
+  nameCol(label, r => r[key], key), metric('count', t('Searches')), share('count', sumOf(s, 'count')),
 ];
 export function Search({ d, go }) {
   const s = d.sections;
   const ph = rowsOf(s.SEARCHWORDS).slice(0, TOP), kw = rowsOf(s.KEYWORDS).slice(0, TOP);
   return (
-    <Section id="keys" title={t('Search')} links={[{ label: t('Search Keyphrases'), onClick: () => go('keyphrases') }, { label: t('Search Keywords'), onClick: () => go('keywords') }]}>
+    <Section id="keys" title={t('Search terms')} links={[{ label: t('Search phrases'), onClick: () => go('keyphrases') }, { label: t('Keywords'), onClick: () => go('keywords') }]}>
       <div className="split">
         <div><h3>{t('{count} different keyphrases', { count: n(totalOf(s.SEARCHWORDS)) })}</h3>
-          <Table rows={ph} keyFn={r => r.phrase} cols={phraseCols(s.SEARCHWORDS, 'phrase', t('Search Keyphrases'))} foot={[othersRow(s.SEARCHWORDS, ph, ['count'])].filter(Boolean).map(r => ({ ...r, _label: t('Other phrases') }))} /></div>
+          <Table rows={ph} keyFn={r => r.phrase} cols={phraseCols(s.SEARCHWORDS, 'phrase', t('Search phrases'))} foot={[othersRow(s.SEARCHWORDS, ph, ['count'])].filter(Boolean).map(r => ({ ...r, _label: t('Other phrases') }))} /></div>
         <div><h3>{t('{count} different keywords', { count: n(totalOf(s.KEYWORDS)) })}</h3>
-          <Table rows={kw} keyFn={r => r.word} cols={phraseCols(s.KEYWORDS, 'word', t('Search Keywords'))} foot={[othersRow(s.KEYWORDS, kw, ['count'])].filter(Boolean).map(r => ({ ...r, _label: t('Other words') }))} /></div>
+          <Table rows={kw} keyFn={r => r.word} cols={phraseCols(s.KEYWORDS, 'word', t('Keywords'))} foot={[othersRow(s.KEYWORDS, kw, ['count'])].filter(Boolean).map(r => ({ ...r, _label: t('Other words') }))} /></div>
       </div>
     </Section>
   );
@@ -443,11 +443,11 @@ export function Compression({ d }) {
   const rows = rowsOf(d.sections.FILETYPES).filter(r => r.bwWithoutCompression > 0).map(r => ({ ...r, saved: r.bwWithoutCompression - r.bwAfterCompression }));
   const tot = k => rows.reduce((a, r) => a + (r[k] || 0), 0);
   const cols = [
-    { key: 'id', label: t('File type') }, metric('hits', t('Hits')), { key: 'bwWithoutCompression', label: t('Compression on'), num: true, fmt: bytes },
-    { key: 'bwAfterCompression', label: t('Compression result'), num: true, fmt: bytes },
+    { key: 'id', label: t('File type') }, metric('hits', t('Hits')), { key: 'bwWithoutCompression', label: t('Before compression'), num: true, fmt: bytes },
+    { key: 'bwAfterCompression', label: t('After compression'), num: true, fmt: bytes },
     { key: 'saved', label: t('Bandwidth saved'), num: true, render: r => `${bytes(r.saved)} (${pct(r.saved, r.bwWithoutCompression)})` }];
   return (
-    <Section id="compression" title={t('Web compression')}>
+    <Section id="compression" title={t('Compression')}>
       <Table rows={rows} keyFn={r => r.id} initialSort={{ key: 'saved', dir: -1 }} cols={cols}
         foot={rows.length > 1 ? [{ _cls: 'total', _label: t('Total'), hits: tot('hits'), bwWithoutCompression: tot('bwWithoutCompression'), bwAfterCompression: tot('bwAfterCompression'), saved: tot('saved') }] : []}
         empty={t('No compressed responses in this period. AWStats only records compression when the log format contains the compression fields.')} />
@@ -456,10 +456,10 @@ export function Compression({ d }) {
 }
 
 const MISC = () => [
-  ['AddToFavourites', t('Successful hits on favicon.ico'), 'u'], ['JavascriptDisabled', t('Javascript disabled'), 'hm'],
-  ['JavaEnabled', t('Browsers with Java support'), 'hm'], ['DirectorSupport', t('Browsers with Macromedia Director Support'), 'hm'],
-  ['FlashSupport', t('Browsers with Flash Support'), 'hm'], ['RealPlayerSupport', t('Browsers with Real audio playing support'), 'hm'],
-  ['QuickTimeSupport', t('Browsers with Quicktime audio playing support'), 'hm'], ['WindowsMediaPlayerSupport', t('Browsers with Windows Media audio playing support'), 'hm'],
+  ['AddToFavourites', t('Successful hits on favicon.ico'), 'u'], ['JavascriptDisabled', t('JavaScript disabled'), 'hm'],
+  ['JavaEnabled', t('Browsers with Java support'), 'hm'], ['DirectorSupport', t('Browsers with Macromedia Director support'), 'hm'],
+  ['FlashSupport', t('Browsers with Flash support'), 'hm'], ['RealPlayerSupport', t('Browsers with RealAudio support'), 'hm'],
+  ['QuickTimeSupport', t('Browsers with QuickTime support'), 'hm'], ['WindowsMediaPlayerSupport', t('Browsers with Windows Media support'), 'hm'],
   ['PDFSupport', t('Browsers with PDF support'), 'hm'],
 ];
 export function Misc({ d }) {
@@ -485,9 +485,9 @@ export function HttpStatus({ d, c, go }) {
   const hits = sumOf(s, 'hits'), bw = sumOf(s, 'bandwidth');
   const pages = errorPages(d).filter(k => k === 'SIDER_404' || has(d.sections[k]));
   return (
-    <Section id="errors" title={t('HTTP Status codes')} links={pages.map(k => ({ label: k === 'SIDER_404' ? t('Pages not found') : t('Error Hits ({code})', { code: k.slice(6) }), onClick: () => go(`errors${k.slice(6)}`) }))}>
+    <Section id="errors" title={t('HTTP status codes')} links={pages.map(k => ({ label: k === 'SIDER_404' ? t('Pages not found') : t('Pages with status {code}', { code: k.slice(6) }), onClick: () => go(`errors${k.slice(6)}`) }))}>
       <div className="split donut">
-        {codes.length > 1 && <EChart className="chart donut" label={t('HTTP Status codes')} option={donutOption(c, codes, { label: r => `${r.code} ${r.label}`, value: r => r.hits, total: hits })} />}
+        {codes.length > 1 && <EChart className="chart donut" label={t('HTTP status codes')} option={donutOption(c, codes, { label: r => `${r.code} ${r.label}`, value: r => r.hits, total: hits })} />}
         <Table rows={codes} keyFn={r => r.code} initialSort={{ key: 'hits', dir: -1 }} cols={[
           { key: 'code', label: t('Code'), render: r => <span className={`status s${String(r.code)[0]}`}>{r.code}</span> }, { key: 'label', label: t('Description') },
           metric('hits', t('Hits')), share('hits', hits), metric('bandwidth', t('Bandwidth'), bytes), share('bandwidth', bw)]} />
@@ -500,7 +500,7 @@ export function HttpStatus({ d, c, go }) {
 export function Clusters({ d }) {
   const s = d.sections.CLUSTER;
   return (
-    <Section id="clusters" title={t('Cluster')}>
+    <Section id="clusters" title={t('Clusters')}>
       <Table rows={rowsOf(s)} keyFn={r => r.id} initialSort={{ key: 'pages', dir: -1 }} cols={[
         { key: 'id', label: t('Cluster') }, metric('pages', t('Pages')), share('pages', sumOf(s, 'pages')), metric('hits', t('Hits')), share('hits', sumOf(s, 'hits')), metric('bandwidth', t('Bandwidth'), bytes)]} />
     </Section>

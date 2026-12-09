@@ -11,26 +11,26 @@ const s4 = (sum, rows) => ({ sum: sum || {}, rows, total: rows.length }); // a l
 
 // id -> page. section: data file section; sort: server sort column; only: server filter; back: anchor on the main page
 export const LISTS = {
-  alldomains: { title: () => t('Visitors domains/countries'), sub: () => t('Full list'), section: 'DOMAIN', back: 'countries', cols: s => countryCols(s, null).filter(c => c.key !== '_bars') },
+  alldomains: { title: () => t('Countries'), sub: () => t('Full list'), section: 'DOMAIN', back: 'countries', cols: s => countryCols(s, null).filter(c => c.key !== '_bars') },
   regions: { title: () => t('Regions'), sub: () => t('Full list'), section: null, geo: 'region', back: 'countries' },
   cities: { title: () => t('Cities'), sub: () => t('Full list'), section: null, geo: 'city', back: 'countries' },
   allhosts: { title: () => t('Hosts'), sub: () => t('Full list'), section: 'VISITOR', back: 'visitors', cols: () => hostCols(null), host: true },
   lasthosts: { title: () => t('Hosts'), sub: () => t('Last visit'), section: 'VISITOR', sort: 'lastVisit', back: 'visitors', cols: () => hostCols(null), host: true },
-  unknownip: { title: () => t('Hosts'), sub: () => t('Unresolved IP Address'), section: 'VISITOR', only: 'ip', back: 'visitors', cols: () => hostCols(null), host: true },
+  unknownip: { title: () => t('Hosts'), sub: () => t('Unresolved IP addresses'), section: 'VISITOR', only: 'ip', back: 'visitors', cols: () => hostCols(null), host: true },
   alllogins: { title: () => t('Authenticated users'), sub: () => t('Full list'), section: 'LOGIN', back: 'logins', cols: () => loginCols(null) },
   lastlogins: { title: () => t('Authenticated users'), sub: () => t('Last visit'), section: 'LOGIN', sort: 'lastVisit', back: 'logins', cols: () => loginCols(null) },
-  allrobots: { title: () => t('Robots/Spiders visitors'), sub: () => t('Full list'), section: 'ROBOT', back: 'robots', cols: s => robotCols(s, null) },
-  lastrobots: { title: () => t('Robots/Spiders visitors'), sub: () => t('Last visit'), section: 'ROBOT', sort: 'lastVisit', back: 'robots', cols: s => robotCols(s, null) },
+  allrobots: { title: () => t('Robots and spiders'), sub: () => t('Full list'), section: 'ROBOT', back: 'robots', cols: s => robotCols(s, null) },
+  lastrobots: { title: () => t('Robots and spiders'), sub: () => t('Last visit'), section: 'ROBOT', sort: 'lastVisit', back: 'robots', cols: s => robotCols(s, null) },
   downloads: { title: () => t('Downloads'), sub: () => t('Full list'), section: 'DOWNLOADS', back: 'downloads', cols: () => downloadCols(null) },
-  urldetail: { title: () => t('Pages-URL'), sub: () => t('Full list'), section: 'SIDER', back: 'urls', cols: () => pageCols(null) },
-  urlentry: { title: () => t('Pages-URL'), sub: () => t('Entry'), section: 'SIDER', sort: 'entry', back: 'urls', cols: () => pageCols(null) },
-  urlexit: { title: () => t('Pages-URL'), sub: () => t('Exit'), section: 'SIDER', sort: 'exit', back: 'urls', cols: () => pageCols(null) },
-  unknownos: { title: () => t('Operating Systems'), sub: () => t('Unknown OS (useragent field)'), section: 'UNKNOWNREFERER', sort: 'lastVisit', back: 'os', cols: () => agentCols() },
-  unknownbrowser: { title: () => t('Browsers'), sub: () => t('Unknown browser (useragent field)'), section: 'UNKNOWNREFERERBROWSER', sort: 'lastVisit', back: 'browsers', cols: () => agentCols() },
-  refererse: { title: () => t('Connect to site from'), sub: () => t('Referring search engines'), section: 'SEREFERRALS', back: 'referer', cols: s => seCols(s) },
-  refererpages: { title: () => t('Connect to site from'), sub: () => t('Referring sites'), section: 'PAGEREFS', back: 'referer', cols: s => refCols(s) },
-  keyphrases: { title: () => t('Search'), sub: () => t('Search Keyphrases'), section: 'SEARCHWORDS', back: 'keys', cols: s => phraseCols(s, 'phrase', t('Search Keyphrases')) },
-  keywords: { title: () => t('Search'), sub: () => t('Search Keywords'), section: 'KEYWORDS', back: 'keys', cols: s => phraseCols(s, 'word', t('Search Keywords')) },
+  urldetail: { title: () => t('Pages'), sub: () => t('Full list'), section: 'SIDER', back: 'urls', cols: () => pageCols(null) },
+  urlentry: { title: () => t('Pages'), sub: () => t('Entry pages'), section: 'SIDER', sort: 'entry', back: 'urls', cols: () => pageCols(null) },
+  urlexit: { title: () => t('Pages'), sub: () => t('Exit pages'), section: 'SIDER', sort: 'exit', back: 'urls', cols: () => pageCols(null) },
+  unknownos: { title: () => t('Operating systems'), sub: () => t('Unknown operating systems (user agent)'), section: 'UNKNOWNREFERER', sort: 'lastVisit', back: 'os', cols: () => agentCols() },
+  unknownbrowser: { title: () => t('Browsers'), sub: () => t('Unknown browsers (user agent)'), section: 'UNKNOWNREFERERBROWSER', sort: 'lastVisit', back: 'browsers', cols: () => agentCols() },
+  refererse: { title: () => t('Channels'), sub: () => t('Search engines'), section: 'SEREFERRALS', back: 'referer', cols: s => seCols(s) },
+  refererpages: { title: () => t('Channels'), sub: () => t('Referring sites'), section: 'PAGEREFS', back: 'referer', cols: s => refCols(s) },
+  keyphrases: { title: () => t('Search terms'), sub: () => t('Search phrases'), section: 'SEARCHWORDS', back: 'keys', cols: s => phraseCols(s, 'phrase', t('Search phrases')) },
+  keywords: { title: () => t('Search terms'), sub: () => t('Keywords'), section: 'KEYWORDS', back: 'keys', cols: s => phraseCols(s, 'word', t('Keywords')) },
 };
 const agentCols = () => [{ key: 'id', label: t('User agent'), wrap: true, cls: 'mono', render: r => decodeURIComponent(String(r.id).replace(/%(?![0-9a-f]{2})/gi, '%25')) }, { key: 'lastVisit', label: t('Last visit'), fmt: when }];
 const errCols = () => [{ key: 'url', label: t('URL'), wrap: true, cls: 'url' }, { key: 'hits', label: <MH k="hits">{t('Hits')}</MH>, num: true, fmt: n }, { key: 'referrer', label: t('Last referrer'), wrap: true, cls: 'url' }];
@@ -41,7 +41,7 @@ const geoName = r => {
 };
 export function listFor(view, d) {
   const m = /^errors(\d{3})$/.exec(view);
-  if (m) return { title: () => t('HTTP Status codes'), sub: () => (m[1] === '404' ? t('Pages not found') : t('Error Hits ({code})', { code: m[1] })), section: `SIDER_${m[1]}`, back: 'errors', cols: errCols };
+  if (m) return { title: () => t('HTTP status codes'), sub: () => (m[1] === '404' ? t('Pages not found') : t('Pages with status {code}', { code: m[1] })), section: `SIDER_${m[1]}`, back: 'errors', cols: errCols };
   const l = LISTS[view];
   if (l?.geo) {
     const section = Object.keys(d?.sections || {}).find(k => new RegExp(`^PLUGIN_geoip\\w*_${l.geo}`).test(k));
@@ -107,7 +107,7 @@ export function Versions({ kind, site, from, to }) {
   const Icon = kind === 'os' ? OsIcon : BrowserIcon;
   const [sort, setSort] = useState(null);
   const cols = [
-    { key: 'label', label: kind === 'os' ? t('Operating Systems') : t('Browsers'), render: x => (x._fam
+    { key: 'label', label: kind === 'os' ? t('Operating systems') : t('Browsers'), render: x => (x._fam
       ? <span className="named fam"><Icon id={x.id} name={x.label} /><b>{x.label}</b></span>
       : <span className={`named ${x.family ? 'ver' : ''}`}><Icon id={x.id} name={x.label} />{x.label}</span>) },
     ...(kind === 'browser' ? [{ key: 'grabber', label: t('Grabber'), render: x => (x._fam ? '' : x.grabber ? t('Yes') : t('No')) }] : []),
@@ -200,7 +200,7 @@ export function Forecast({ site, c }) {
     <>
       <div className="tools">
         <div className="seg" role="group" aria-label={t('Metric')}>{Object.entries(names).map(([k, v]) => <button key={k} aria-pressed={metric === k} onClick={() => setMetric(k)}>{v}</button>)}</div>
-        <div className="seg" role="group" aria-label={t('Horizon')}>{[14, 30, 90].map(k => <button key={k} aria-pressed={days === k} onClick={() => setDays(k)}>{t('{count} days', { count: k })}</button>)}</div>
+        <div className="seg" role="group" aria-label={t('Forecast period')}>{[14, 30, 90].map(k => <button key={k} aria-pressed={days === k} onClick={() => setDays(k)}>{t('{count} days', { count: k })}</button>)}</div>
         <Pending on={f.loading} />
       </div>
       {f.error && <p className="error">{f.error.message}</p>}
