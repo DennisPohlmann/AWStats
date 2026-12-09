@@ -82,6 +82,9 @@ input[type=search] { min-width: 260px; }
 .topbar h1 { font-size: 19px; }
 .topbar .title .muted { font-size: 12.5px; }
 .menu-btn, .scrim { display: none; }
+/* the menu and language buttons stay compact, icon-sized squares or pills */
+.menu-btn { width: 34px; padding: 0; place-items: center; }
+.menu-btn svg, .langmenu svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
 main { padding: 22px 28px 48px; display: grid; gap: 18px; max-width: 1360px; }
 main.loading { opacity: .55; transition: opacity .15s; }
 main.solo { margin: 40px auto; }
@@ -93,7 +96,6 @@ main.solo { margin: 40px auto; }
 
 .langmenu { position: relative; }
 .langmenu > .btn { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; }
-.langmenu svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
 .langmenu ul { position: absolute; inset-inline-end: 0; top: calc(100% + 6px); z-index: 50; list-style: none; margin: 0; padding: 4px; min-width: 190px;
   max-height: min(70vh, 560px); overflow-y: auto; background: var(--surface); border: 1px solid var(--border); border-radius: 10px; box-shadow: 0 8px 28px rgba(0,0,0,.16); }
 .langmenu li button { display: block; width: 100%; text-align: start; border: 0; background: none; padding: 6px 10px; border-radius: 7px; cursor: pointer; }
@@ -228,7 +230,7 @@ details summary { cursor: pointer; color: var(--accent); margin-top: 10px; font-
   [dir=rtl] .side { transform: translateX(100%); }
   .app.open .side, [dir=rtl] .app.open .side { transform: none; visibility: visible; }
   .app.open .scrim { display: block; position: fixed; inset: 0; z-index: 30; border: 0; background: rgba(0,0,0,.35); }
-  .menu-btn { display: inline-block; }
+  .menu-btn { display: inline-grid; }
   .theme { display: none; }
   .side-theme { display: grid; }
   .topbar { padding: 10px 14px; gap: 8px; }
@@ -250,6 +252,9 @@ details summary { cursor: pointer; color: var(--accent); margin-top: 10px; font-
   .period select:first-child { flex: 0 0 auto; }
   .topbar .title { min-width: 0; }
   .topbar h1 { font-size: 17px; overflow-wrap: anywhere; }
+  /* the language button shows only its icon here; its aria-label still names the language */
+  .langmenu > .btn { width: 34px; padding: 0; justify-content: center; }
+  .langmenu > .btn > span { display: none; }
   .report > header .links { margin-inline-start: 0; }
   .tile { padding: 12px 12px 10px; }
   .tile .value { font-size: 22px; }
@@ -269,5 +274,7 @@ details summary { cursor: pointer; color: var(--accent); margin-top: 10px; font-
   .seg button { min-height: 36px; padding: 6px 12px; }
   .zoom button { width: 40px; height: 40px; }
   .link { padding: 6px 0; }
-  .menu-btn { min-width: 44px; }
+  /* header buttons look 36px tall but keep a 44px touch target; 16px text is only needed against iOS zoom in fields */
+  .menu-btn, .langmenu > .btn { position: relative; min-height: 36px; min-width: 36px; font-size: 13px; }
+  .menu-btn::after, .langmenu > .btn::after { content: ""; position: absolute; inset: -4px; }
 }

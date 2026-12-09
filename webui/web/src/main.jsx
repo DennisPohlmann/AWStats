@@ -302,7 +302,9 @@ function App() {
       <button className="scrim" aria-label={t('Close menu')} onClick={() => setOpen(false)} />
       <div className="content">
         <header className="topbar">
-          <button className="btn menu-btn" aria-label={t('Menu')} aria-expanded={open} onClick={() => setOpen(o => !o)}>☰</button>
+          <button className="btn menu-btn" aria-label={t('Menu')} aria-expanded={open} onClick={() => setOpen(o => !o)}>
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16" /></svg>
+          </button>
           <div className="title">
             <h1>{siteLabel}</h1>
             {d && <span className="muted">{t('Last update')}: {date(d.general.LastUpdate)}</span>}
