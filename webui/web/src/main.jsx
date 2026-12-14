@@ -161,10 +161,10 @@ function Menu({ groups, view, active, goto, go }) {
           {g.group && <div className="gtitle"><span className={`ico ico-${g.icon}`} aria-hidden="true" />{g.group}</div>}
           <ul>{g.items.map(it => (
             <li key={it.id || it.view}>
-              <a href={`#${it.id || ''}`} aria-current={(it.view ? view === it.view : !view && active === it.id) ? 'true' : undefined}
+              <a href={`${location.pathname}${location.search}#${it.id || ''}`} aria-current={(it.view ? view === it.view : !view && active === it.id) ? 'true' : undefined}
                 onClick={e => { e.preventDefault(); if (it.view) go(it.view); else goto(it.id); }}>{it.label}</a>
               {it.subs?.length > 0 && <ul className="subs">{it.subs.map(([v, label]) => (
-                <li key={v}><a href={`?view=${v}`} aria-current={view === v ? 'true' : undefined} onClick={e => { e.preventDefault(); go(v); }}>{label}</a></li>
+                <li key={v}><a href={`${location.pathname}?view=${v}`} aria-current={view === v ? 'true' : undefined} onClick={e => { e.preventDefault(); go(v); }}>{label}</a></li>
               ))}</ul>}
             </li>))}</ul>
         </div>
@@ -297,7 +297,7 @@ function App() {
   return (
     <div className={`app ${open ? 'open' : ''}`}>
       <aside className="side">
-        <a className="brand" href="#summary" onClick={e => { e.preventDefault(); goto('summary'); }}><img className="logo" src={`${import.meta.env.BASE_URL}favicon.svg`} alt="" />AWStats</a>
+        <a className="brand" href={`${location.pathname}${location.search}#summary`} onClick={e => { e.preventDefault(); goto('summary'); }}><img className="logo" src={`${import.meta.env.BASE_URL}favicon.svg`} alt="" />AWStats</a>
         <label className="field"><span>{t('Statistics for')}</span>
           {siteSelect()}
         </label>

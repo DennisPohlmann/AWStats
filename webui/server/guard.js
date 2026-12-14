@@ -54,6 +54,10 @@ function rateLimited(who, now = Date.now()) {
   return n > LIMIT ? Math.ceil((windowStart + 60000 - now) / 1000) : 0; // seconds until the next window
 }
 
+// Hash of the inline script in web/index.html that sets <base> under a path prefix opened
+// without a trailing slash; test/server.test.js checks that it matches.
+const BASE_SCRIPT = "'sha256-MlSqPM94a1WDC6qWNtrxwKmjxeyC2JNdObn4XrkLRgo='";
+
 // Headers for every response; pages get a Content Security Policy, data no caching.
 function secure(res, kind) {
   res.setHeader('x-content-type-options', 'nosniff');
@@ -61,7 +65,7 @@ function secure(res, kind) {
   res.setHeader('x-frame-options', 'DENY');
   if (kind === 'page') {
     res.setHeader('content-security-policy', "default-src 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; "
-      + "script-src 'self'; connect-src 'self'; font-src 'self' data:; object-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'");
+      + `script-src 'self' ${BASE_SCRIPT}; connect-src 'self'; font-src 'self' data:; object-src 'none'; base-uri 'self'; form-action 'none'; frame-ancestors 'none'`);
     res.setHeader('cache-control', 'no-cache');
   } else if (kind === 'asset') res.setHeader('cache-control', 'public, max-age=31536000, immutable'); // file names carry a content hash
   else res.setHeader('cache-control', 'no-store');

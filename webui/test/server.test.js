@@ -2,6 +2,8 @@
 const test = require('node:test');
 const assert = require('node:assert');
 const path = require('path');
+const fs = require('fs');
+const crypto = require('crypto');
 process.env.AWSTATS_DATA_DIR = path.join(__dirname, '../testdata/data');
 process.env.AWSTATS_CONF_DIR = path.join(__dirname, '../testdata/conf');
 process.env.AWSTATS_AUDIT_LOG = 'false';
@@ -97,7 +99,7 @@ test('forecast follows a weekly pattern with trend', () => {
 });
 
 test('unreadable or corrupt rotated logs are skipped, not fatal', async () => {
-  const fs = require('fs'), os = require('os');
+  const os = require('os');
   const { searchIp } = require('../server/logsearch.js');
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'awng-'));
   fs.writeFileSync(path.join(dir, 'a.log'), '1.2.3.4 - - [01/Nov/2026:00:00:00 +0000] "GET / HTTP/1.1" 200 5 "-" "x"\n');
@@ -108,7 +110,7 @@ test('unreadable or corrupt rotated logs are skipped, not fatal', async () => {
 });
 
 test('a hostile request line does not stall the IP search', async () => {
-  const fs = require('fs'), os = require('os');
+  const os = require('os');
   const { searchIp } = require('../server/logsearch.js');
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'awng-'));
   // unterminated request line: the old pattern backtracked quadratically on it (about 2 s at 40k chars)
@@ -210,7 +212,10 @@ test('HTTP: OpenAPI document, API docs page, read-only methods', async () => {
     assert.strictEqual((await fetch(base + '/api/v1/openapi.json')).status, 200);
     assert.strictEqual((await fetch(base + '/api/sites?x=1')).status, 400);
     const page = await fetch(base + '/');
-    assert.match(page.headers.get('content-security-policy') || '', /frame-ancestors 'none'/);
+    const csp = page.headers.get('content-security-policy') || '';
+    assert.match(csp, /frame-ancestors 'none'/);
+    const inline = fs.readFileSync(path.join(__dirname, '../web/index.html'), 'utf8').match(/<script>([\s\S]*?)<\/script>/)[1];
+    assert.ok(csp.includes(`'sha256-${crypto.createHash('sha256').update(inline).digest('base64')}'`), 'CSP allows the <base> script of index.html');
     const docs = await fetch(base + '/api');
     assert.doesNotMatch(docs.headers.get('content-type') || '', /json/); // the page (or "web UI not built" without a build), not the data API
     const r = await fetch(base + '/api/', { redirect: 'manual' });

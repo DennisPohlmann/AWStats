@@ -148,8 +148,10 @@ AWSTATS_DATA_DIR=/var/lib/awstats AWSTATS_CONF_DIR=/etc/awstats npm start
 The interface shows IP addresses and single requests, which is personal data.
 The server therefore listens on `127.0.0.1` by default. Publish it only through
 a reverse proxy with authentication, either on its own host name or under a
-path prefix such as `/stats/` (the interface loads its assets and `api/...`
-relative to the page URL; the proxy strips the prefix).
+path prefix such as `/stats` (the interface loads its assets and `api/...`
+relative to the page URL; the proxy strips the prefix). Under a prefix the
+interface is at the prefix itself, without a trailing slash: opened as
+`/stats`, a small script in the page points relative URLs into `/stats/`.
 
 nginx:
 
@@ -167,10 +169,16 @@ server {
 nginx sends `127.0.0.1:3000` as `Host` here, so nothing else is needed.
 
 Under a path prefix on an existing nginx server (the trailing slashes make
-nginx strip `/stats/` before passing the request on):
+nginx strip the prefix before passing the request on; any prefix works the
+same way, replace `/stats` in all four places):
 
 ```nginx
-location = /stats { return 301 /stats/; }
+location = /stats {
+    auth_basic "Statistics";
+    auth_basic_user_file /etc/nginx/htpasswd-stats;
+    proxy_pass http://127.0.0.1:3000/;
+}
+location = /stats/ { return 301 /stats$is_args$args; }
 location /stats/ {
     auth_basic "Statistics";
     auth_basic_user_file /etc/nginx/htpasswd-stats;
