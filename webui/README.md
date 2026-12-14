@@ -168,24 +168,21 @@ server {
 
 nginx sends `127.0.0.1:3000` as `Host` here, so nothing else is needed.
 
-Under a path prefix on an existing nginx server, one location passes the
-path on unchanged and names the prefix in `X-Forwarded-Prefix`; the server
-then serves the interface at `/stats`, everything else under `/stats/...`, and
-redirects `/stats/` to `/stats` (any prefix works: replace `/stats` in both
-places). It sends the client's `Host` on, so set `AWSTATS_ALLOWED_HOSTS` to
-the host name:
+Under a path prefix on an existing nginx server, pass the path on unchanged;
+the server finds its routes after any prefix by itself, serves the interface
+at `/stats` and redirects `/stats/` to `/stats`. Any prefix works the same
+way. The client's `Host` is passed on, so set `AWSTATS_ALLOWED_HOSTS`:
 
 ```nginx
-location ~ ^/stats(/|$) {
+location /stats {
     auth_basic "Statistics";
     auth_basic_user_file /etc/nginx/htpasswd-stats;
     proxy_pass http://127.0.0.1:3000;
-    proxy_set_header Host               $host;
-    proxy_set_header X-Real-IP          $remote_addr;
-    proxy_set_header X-Forwarded-For    $proxy_add_x_forwarded_for;
-    proxy_set_header X-Forwarded-Proto  $scheme;
-    proxy_set_header X-Forwarded-Host   $host;
-    proxy_set_header X-Forwarded-Prefix /stats;
+    proxy_http_version 1.1;
+    proxy_set_header Host $host;
+    proxy_set_header X-Real-IP $remote_addr;
+    proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+    proxy_set_header X-Forwarded-Proto $scheme;
 }
 ```
 

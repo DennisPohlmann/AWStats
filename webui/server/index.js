@@ -367,21 +367,20 @@ const MIME = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css
 // Path for the access log, without the host a request asks about (personal data).
 const route = p => p.replace(/^(\/api(?:\/v1)?\/[^/]+\/ip\/).*/, '$1{host}');
 
+const ROUTE = /^\/(api|assets|mcp|healthz)(\/|$)|^\/favicon\.svg$/; // top-level paths this server answers
+
 const server = http.createServer(async (req, res) => {
   const url = new URL(req.url, 'http://x');
-  // Behind a proxy that passes the path on unchanged and names its prefix (X-Forwarded-Prefix: /stats):
-  // /stats is the interface, /stats/... is served without the prefix and /stats/ redirects to /stats.
-  const prefix = req.headers['x-forwarded-prefix'];
-  let toPrefix = false;
-  if (prefix && /^(\/[\w.~-]+)+$/.test(prefix)) {
-    if (url.pathname === prefix + '/') toPrefix = true;
-    else if (url.pathname === prefix) url.pathname = '/';
-    else if (url.pathname.startsWith(prefix + '/')) url.pathname = url.pathname.slice(prefix.length);
-  }
+  // Behind a proxy that passes a path prefix on unchanged (/stats/...), leading segments are dropped until a
+  // route of this server starts. /stats itself falls through to the interface; /stats/ redirects to /stats.
+  let p = url.pathname;
+  while (!ROUTE.test(p) && p.indexOf('/', 1) > 0) p = p.slice(p.indexOf('/', 1));
+  const toPrefix = !ROUTE.test(p) && url.pathname.length > 1 && url.pathname.endsWith('/');
+  if (ROUTE.test(p)) url.pathname = p;
   // /api itself is the API reference; /api/... the data (/api/v1/... versioned)
   const isApi = url.pathname.startsWith('/api/') && url.pathname !== '/api/';
   secure(res, isApi || url.pathname === '/mcp' ? 'data' : url.pathname.startsWith('/assets/') ? 'asset' : 'page');
-  if (toPrefix) { res.writeHead(301, { location: prefix + url.search }); return res.end(); }
+  if (toPrefix) { res.writeHead(301, { location: '/' + url.pathname.replace(/^\/+|\/+$/g, '') + url.search }); return res.end(); } // one leading slash: never //host
   if (isApi) {
     const t0 = Date.now(), who = principal(req);
     res.on('finish', () => audit('api.request', { method: req.method, route: route(url.pathname), status: res.statusCode, ms: Date.now() - t0, principal: who }));

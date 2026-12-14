@@ -221,13 +221,12 @@ test('HTTP: OpenAPI document, API docs page, read-only methods', async () => {
     const r = await fetch(base + '/api/', { redirect: 'manual' });
     assert.deepStrictEqual([r.status, r.headers.get('location')], [301, '../api']);
     assert.doesNotMatch(await (await fetch(base + '/api-docs')).text(), /<title>AWStats API</); // gone: the web interface answers
-    const pre = { headers: { 'x-forwarded-prefix': '/stats' }, redirect: 'manual' };
-    assert.match(await (await fetch(base + '/stats', pre)).text(), /<div id="root">|web UI not built/); // the interface at the prefix
-    assert.ok((await (await fetch(base + '/stats/api/v1/sites', pre)).json()).apache);
-    const slash = await fetch(base + '/stats/?site=apache', pre);
+    // a proxy that passes a path prefix on unchanged (location /stats { proxy_pass http://...; })
+    assert.match(await (await fetch(base + '/stats')).text(), /<div id="root">|web UI not built/);
+    assert.ok((await (await fetch(base + '/stats/api/v1/sites')).json()).apache);
+    assert.ok((await (await fetch(base + '/a/b/api/sites')).json()).apache);
+    const slash = await fetch(base + '/stats/?site=apache', { redirect: 'manual' });
     assert.deepStrictEqual([slash.status, slash.headers.get('location')], [301, '/stats?site=apache']);
-    const bad = await fetch(base + '/stats/api/sites', { headers: { 'x-forwarded-prefix': '/st ats/../x' } });
-    assert.doesNotMatch(bad.headers.get('content-type') || '', /json/); // a bad prefix is ignored: no API under /stats
     assert.strictEqual((await fetch(base + '/mcp', { method: 'POST', body: '{}' })).status, 400); // MCP is on by default: answers, here with a bad request
   } finally { server.close(); }
 });
