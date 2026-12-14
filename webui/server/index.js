@@ -369,9 +369,19 @@ const route = p => p.replace(/^(\/api(?:\/v1)?\/[^/]+\/ip\/).*/, '$1{host}');
 
 const server = http.createServer(async (req, res) => {
   const url = new URL(req.url, 'http://x');
+  // Behind a proxy that passes the path on unchanged and names its prefix (X-Forwarded-Prefix: /stats):
+  // /stats is the interface, /stats/... is served without the prefix and /stats/ redirects to /stats.
+  const prefix = req.headers['x-forwarded-prefix'];
+  let toPrefix = false;
+  if (prefix && /^(\/[\w.~-]+)+$/.test(prefix)) {
+    if (url.pathname === prefix + '/') toPrefix = true;
+    else if (url.pathname === prefix) url.pathname = '/';
+    else if (url.pathname.startsWith(prefix + '/')) url.pathname = url.pathname.slice(prefix.length);
+  }
   // /api itself is the API reference; /api/... the data (/api/v1/... versioned)
   const isApi = url.pathname.startsWith('/api/') && url.pathname !== '/api/';
   secure(res, isApi || url.pathname === '/mcp' ? 'data' : url.pathname.startsWith('/assets/') ? 'asset' : 'page');
+  if (toPrefix) { res.writeHead(301, { location: prefix + url.search }); return res.end(); }
   if (isApi) {
     const t0 = Date.now(), who = principal(req);
     res.on('finish', () => audit('api.request', { method: req.method, route: route(url.pathname), status: res.statusCode, ms: Date.now() - t0, principal: who }));

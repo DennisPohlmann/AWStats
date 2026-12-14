@@ -149,7 +149,7 @@ The interface shows IP addresses and single requests, which is personal data.
 The server therefore listens on `127.0.0.1` by default. Publish it only through
 a reverse proxy with authentication, either on its own host name or under a
 path prefix such as `/stats` (the interface loads its assets and `api/...`
-relative to the page URL; the proxy strips the prefix). Under a prefix the
+relative to the page URL). Under a prefix the
 interface is at the prefix itself, without a trailing slash: opened as
 `/stats`, a small script in the page points relative URLs into `/stats/`.
 
@@ -168,15 +168,15 @@ server {
 
 nginx sends `127.0.0.1:3000` as `Host` here, so nothing else is needed.
 
-Under a path prefix on an existing nginx server, one location serves the
-interface at `/stats`, redirects `/stats/` there and strips the prefix for
-the server (any prefix works: replace `/stats` in all five places). It sends
-the client's `Host` on, so set `AWSTATS_ALLOWED_HOSTS` to the host name:
+Under a path prefix on an existing nginx server, one location passes the
+path on unchanged and names the prefix in `X-Forwarded-Prefix`; the server
+then serves the interface at `/stats`, everything else under `/stats/...`, and
+redirects `/stats/` to `/stats` (any prefix works: replace `/stats` in both
+places). It sends the client's `Host` on, so set `AWSTATS_ALLOWED_HOSTS` to
+the host name:
 
 ```nginx
 location ~ ^/stats(/|$) {
-    rewrite ^/stats/$ /stats permanent;   # only /stats, not /stats/
-    rewrite ^/stats/?(.*)$ /$1 break;     # strip the prefix
     auth_basic "Statistics";
     auth_basic_user_file /etc/nginx/htpasswd-stats;
     proxy_pass http://127.0.0.1:3000;
