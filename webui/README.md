@@ -168,21 +168,24 @@ server {
 
 nginx sends `127.0.0.1:3000` as `Host` here, so nothing else is needed.
 
-Under a path prefix on an existing nginx server (the trailing slashes make
-nginx strip the prefix before passing the request on; any prefix works the
-same way, replace `/stats` in all four places):
+Under a path prefix on an existing nginx server, one location serves the
+interface at `/stats`, redirects `/stats/` there and strips the prefix for
+the server (any prefix works: replace `/stats` in all five places). It sends
+the client's `Host` on, so set `AWSTATS_ALLOWED_HOSTS` to the host name:
 
 ```nginx
-location = /stats {
+location ~ ^/stats(/|$) {
+    rewrite ^/stats/$ /stats permanent;   # only /stats, not /stats/
+    rewrite ^/stats/?(.*)$ /$1 break;     # strip the prefix
     auth_basic "Statistics";
     auth_basic_user_file /etc/nginx/htpasswd-stats;
-    proxy_pass http://127.0.0.1:3000/;
-}
-location = /stats/ { return 301 /stats$is_args$args; }
-location /stats/ {
-    auth_basic "Statistics";
-    auth_basic_user_file /etc/nginx/htpasswd-stats;
-    proxy_pass http://127.0.0.1:3000/;
+    proxy_pass http://127.0.0.1:3000;
+    proxy_set_header Host               $host;
+    proxy_set_header X-Real-IP          $remote_addr;
+    proxy_set_header X-Forwarded-For    $proxy_add_x_forwarded_for;
+    proxy_set_header X-Forwarded-Proto  $scheme;
+    proxy_set_header X-Forwarded-Host   $host;
+    proxy_set_header X-Forwarded-Prefix /stats;
 }
 ```
 
@@ -341,7 +344,7 @@ It speaks MCP over two transports, both without an SDK or extra dependency:
 
   With a token instead of the proxy login (a client that cannot send basic
   auth), give `/mcp` its own nginx location without `auth_basic`; an exact
-  location wins over the `/stats/` prefix:
+  location wins over the `/stats` one:
 
   ```nginx
   location = /stats/mcp {
