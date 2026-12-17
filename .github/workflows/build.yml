@@ -9,8 +9,8 @@ name: build
 # take in the Alpine updates of apk upgrade without waiting for a commit.
 # The weekly run also rebuilds the last release from its tag (job refresh)
 # and pushes it again as <version>, <major>.<minor> and latest: same code,
-# newer Alpine packages. Nothing else is published then: no tag, no GitHub
-# release, no semantic-release.
+# newer Alpine packages and the base images pinned on main. Nothing else is
+# published then: no tag, no GitHub release, no semantic-release.
 #
 # A release is only made by hand: Actions -> build -> Run workflow on main
 # with "release" ticked, or `gh workflow run build.yml --ref main -f
@@ -221,8 +221,9 @@ jobs:
           gh release upload "v$RELEASE" "$sbom" --clobber --repo "$GITHUB_REPOSITORY"
 
   # Weekly: the last release (newest v* tag on main), built from its own
-  # source with the current apk upgrade, so latest does not keep the
-  # vulnerable Alpine packages of the day it was released.
+  # source with the base images pinned on main and the current apk upgrade,
+  # so latest does not keep the vulnerable Alpine packages or Go standard
+  # library of the day it was released.
   refresh:
     needs: [check, image-scan]
     if: github.event_name == 'schedule'
@@ -242,11 +243,19 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           fetch-depth: 0 # tags
-      - name: check out the last release
+      - name: check out the last release with the base images of main
         run: |
+          grep '^FROM .* AS ' Dockerfile > "$RUNNER_TEMP/from"
           tag=$(git describe --tags --abbrev=0 --match 'v[0-9]*')
           git checkout "$tag"
           echo "RELEASE=${tag#v}" >> "$GITHUB_ENV"
+          # The Go standard library is compiled into the updater, so apk upgrade
+          # cannot fix it: take each stage's base image pin from main, where
+          # Dependabot keeps it current.
+          while read -r line; do
+            sed -i "s|^FROM .* AS ${line##* AS }\$|$line|" Dockerfile
+          done < "$RUNNER_TEMP/from"
+          git diff --stat
       - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4
       - uses: docker/metadata-action@dc802804100637a589fabce1cb79ff13a1411302 # v6
         id: meta
