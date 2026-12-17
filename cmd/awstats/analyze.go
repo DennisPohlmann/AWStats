@@ -89,6 +89,18 @@ var (
 
 // pint is Perl's int() on a string: the leading number, 0 if there is none.
 func pint(s string) int64 {
+	n, _ := strconv.ParseInt(leadingNum(s), 10, 64)
+	return n
+}
+
+// pinti is pint as an int (saturated by strconv.Atoi), for dates and hours.
+func pinti(s string) int {
+	n, _ := strconv.Atoi(leadingNum(s))
+	return n
+}
+
+// leadingNum is the optionally signed run of digits s starts with.
+func leadingNum(s string) string {
 	s = strings.TrimLeft(s, " \t\n")
 	end := 0
 	if end < len(s) && (s[end] == '-' || s[end] == '+') {
@@ -97,8 +109,7 @@ func pint(s string) int64 {
 	for end < len(s) && s[end] >= '0' && s[end] <= '9' {
 		end++
 	}
-	n, _ := strconv.ParseInt(s[:end], 10, 64)
-	return n
+	return s[:end]
 }
 
 func truthy(s string) bool { return s != "" && s != "0" }
@@ -337,8 +348,8 @@ func parseDate(d, tz string, loc *time.Location) ([]string, bool) {
 		return nil, false
 	}
 	if loc != nil {
-		t := time.Date(int(pint(p[2])), time.Month(pint(p[1])), int(pint(p[0])), int(pint(p[3])), int(pint(p[4])),
-			int(pint(p[5])), 0, time.FixedZone("", offsetSeconds(tz))).In(loc)
+		t := time.Date(pinti(p[2]), time.Month(pinti(p[1])), pinti(p[0]), pinti(p[3]), pinti(p[4]),
+			pinti(p[5]), 0, time.FixedZone("", offsetSeconds(tz))).In(loc)
 		p = []string{fmt.Sprint(t.Day()), fmt.Sprint(int(t.Month())), fmt.Sprint(t.Year()),
 			fmt.Sprint(t.Hour()), fmt.Sprint(t.Minute()), fmt.Sprint(t.Second())}
 	}
@@ -356,7 +367,7 @@ func offsetSeconds(tz string) int {
 	if m == nil {
 		return 0
 	}
-	s := int(pint(m[2])*3600 + pint(m[3])*60)
+	s := pinti(m[2])*3600 + pinti(m[3])*60
 	if m[1] == "-" {
 		s = -s
 	}

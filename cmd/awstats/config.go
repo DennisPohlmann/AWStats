@@ -317,7 +317,7 @@ func pluginZone(arg string) (*time.Location, error) {
 	case arg == "":
 		return time.Local, nil
 	case reHours.MatchString(arg):
-		return time.FixedZone(arg, int(pint(arg))*3600), nil
+		return time.FixedZone(arg, pinti(arg)*3600), nil
 	}
 	return time.LoadLocation(arg)
 }
