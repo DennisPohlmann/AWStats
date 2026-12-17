@@ -381,6 +381,7 @@ container:
 | TLS 1.2 or 1.3 only, HTTP redirected, login (basic auth or OIDC) | Reverse proxy (see [Behind a reverse proxy](#behind-a-reverse-proxy)) |
 | Read-only API, documented as OpenAPI, versioned (`api/v1`) | Server |
 | Strict input checks: known parameters only, formats and ranges, path segments | Server (API and MCP) |
+| Malformed request paths: leading slashes collapse to one (`//x` is `/x`, never a host), an unreadable path gets 400, an unexpected error 500; a request never ends the process | Server |
 | `Host` check (DNS rebinding), `Origin` allowlist for `/mcp` | Server |
 | MCP protocol version allowlist (not below `2025-06-18`), header and body must agree, JSON-RPC ids not null and not reused while in flight | Server |
 | No sessions, no resumable streams; GET and DELETE on `/mcp` get 405 | Server |
