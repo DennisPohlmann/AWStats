@@ -1,6 +1,6 @@
 {
   "name": "awstats-ng",
-  "version": "11.1.0",
+  "version": "11.1.1",
   "private": true,
   "description": "Modern web UI for AWStats data files",
   "scripts": {
