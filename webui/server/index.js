@@ -369,8 +369,16 @@ const route = p => p.replace(/^(\/api(?:\/v1)?\/[^/]+\/ip\/).*/, '$1{host}');
 
 const ROUTE = /^\/(api|assets|mcp|healthz)(\/|$)|^\/favicon\.svg$/; // top-level paths this server answers
 
-const server = http.createServer(async (req, res) => {
-  const url = new URL(req.url, 'http://x');
+const server = http.createServer((req, res) => handle(req, res).catch(e => { // an unexpected throw answers 500 instead of ending the process
+  console.error(e);
+  if (!res.headersSent) res.writeHead(500, { 'content-type': 'application/json' });
+  res.end(JSON.stringify({ error: 'internal error' }));
+}));
+
+async function handle(req, res) {
+  let url;
+  // Leading slashes collapse to one: a proxy_pass with a trailing slash sends /stats/?x as //?x, and // must never read as a host.
+  try { url = new URL(req.url.replace(/^\/+/, '/'), 'http://x'); } catch { res.writeHead(400, { 'content-type': 'text/plain' }); return res.end('bad request'); }
   // Behind a proxy that passes a path prefix on unchanged (/stats/...), leading segments are dropped until a
   // route of this server starts. /stats itself falls through to the interface; /stats/ redirects to /stats.
   let p = url.pathname;
@@ -431,7 +439,7 @@ const server = http.createServer(async (req, res) => {
     res.end(JSON.stringify({ error: e.status ? e.message : 'internal error' }));
     if (!e.status) console.error(e);
   }
-});
+}
 
 // Months that are over are merged per year in the background after the start, and again when data files change (checked hourly).
 let building = null;

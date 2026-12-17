@@ -4,6 +4,7 @@ const assert = require('node:assert');
 const path = require('path');
 const fs = require('fs');
 const crypto = require('crypto');
+const http = require('http');
 process.env.AWSTATS_DATA_DIR = path.join(__dirname, '../testdata/data');
 process.env.AWSTATS_CONF_DIR = path.join(__dirname, '../testdata/conf');
 process.env.AWSTATS_AUDIT_LOG = 'false';
@@ -227,6 +228,12 @@ test('HTTP: OpenAPI document, API docs page, read-only methods', async () => {
     assert.ok((await (await fetch(base + '/a/b/api/sites')).json()).apache);
     const slash = await fetch(base + '/stats/?site=apache', { redirect: 'manual' });
     assert.deepStrictEqual([slash.status, slash.headers.get('location')], [301, '/stats?site=apache']);
+    // raw paths with leading double slashes (nginx: location /stats + proxy_pass .../) are served like single-slash ones
+    const raw = p => new Promise((ok, fail) => http.get({ host: '127.0.0.1', port: server.address().port, path: p }, r => { r.resume(); ok(r); }).on('error', fail));
+    assert.strictEqual((await raw('//?site=a')).statusCode, (await raw('/?site=a')).statusCode);
+    assert.strictEqual((await raw('///')).statusCode, (await raw('/')).statusCode);
+    assert.strictEqual((await raw('//evil.com/x')).headers.location, undefined); // a local path, never a redirect to a host
+    assert.ok((await (await fetch(base + '//api/v1/sites')).json()).apache); // still serving afterwards
     assert.strictEqual((await fetch(base + '/mcp', { method: 'POST', body: '{}' })).status, 400); // MCP is on by default: answers, here with a bad request
   } finally { server.close(); }
 });
