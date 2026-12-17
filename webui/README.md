@@ -188,6 +188,10 @@ location /stats {
 }
 ```
 
+Leave the trailing slash off `proxy_pass` here: with `proxy_pass
+http://127.0.0.1:3000/;` nginx sends `/stats/?site=x` as `//?site=x`. The
+server serves such paths like `/?site=x`, but the prefix is then lost.
+
 HAProxy passes the client's `Host` header on, so set
 `AWSTATS_ALLOWED_HOSTS=stats.example.com` (in the container with
 `-e AWSTATS_ALLOWED_HOSTS=stats.example.com`):
