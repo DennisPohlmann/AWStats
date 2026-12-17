@@ -214,7 +214,7 @@ test('HTTP: OpenAPI document, API docs page, read-only methods', async () => {
     const page = await fetch(base + '/');
     const csp = page.headers.get('content-security-policy') || '';
     assert.match(csp, /frame-ancestors 'none'/);
-    const inline = fs.readFileSync(path.join(__dirname, '../web/index.html'), 'utf8').match(/<script>([\s\S]*?)<\/script>/)[1];
+    const inline = fs.readFileSync(path.join(__dirname, '../web/index.html'), 'utf8').match(/<script>([\s\S]*?)<\/script[^>]*>/i)[1];
     assert.ok(csp.includes(`'sha256-${crypto.createHash('sha256').update(inline).digest('base64')}'`), 'CSP allows the <base> script of index.html');
     const docs = await fetch(base + '/api');
     assert.doesNotMatch(docs.headers.get('content-type') || '', /json/); // the page (or "web UI not built" without a build), not the data API
