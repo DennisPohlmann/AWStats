@@ -75,7 +75,7 @@ The images show the test data of `webui/testdata`.
 - **Updater:** the `awstats` binary from the release (Linux amd64/arm64), or
   Go 1.26 or newer to build it, or the container image `awstats-updater`.
   It needs read access to the web server logs.
-- **Web interface:** the container image `awstats`, or Node.js 20 or newer.
+- **Web interface:** the container image `awstats`, or Node.js 22.12 or newer.
 
 ## Quick start
 
@@ -186,7 +186,7 @@ the country of their top-level domain.
 ## Windows 11
 
 Windows 11 sends `Windows NT 10.0` in its user agent like Windows 10, so the
-user agent alone counts it as Windows 10. Chromium browsers (Chrome, Edge,
+user agent alone cannot tell them apart and counts both as "Windows 10/11". Chromium browsers (Chrome, Edge,
 Opera ...) tell the difference in the client hint `Sec-CH-UA-Platform-Version`
 (13 and higher is Windows 11), but only over HTTPS and only after the site
 asked for it. To use it with nginx, ask for the hint, log it as the last field
@@ -208,7 +208,7 @@ LogFormat="%host %other %logname %time1 %methodurl %code %bytesd %refererquot %u
 The field is optional: lines logged before it was added still parse. Firefox
 and Safari do not send the hint, and Chromium sends it only on requests after
 it got `Accept-CH`, so the first request of a new visitor still counts as
-Windows 10. Months analyzed before stay as they are.
+Windows 10/11. Months analyzed before stay as they are.
 
 ## Upgrading to 11.0
 

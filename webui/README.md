@@ -73,7 +73,7 @@ status texts, duration and size ranges) stay English.
 
 ## Requirements
 
-- **Node.js 20 or newer.** The server itself has no npm dependencies; npm is only needed to build the interface.
+- **Node.js 22.12 or newer.** The server itself has no npm dependencies; npm is only needed to build the interface.
 - **The updater** (`cmd/awstats`, also in the container image) or `awstats.pl` to create the data files.
 
 ## Running it in a container
@@ -98,7 +98,9 @@ data directory is readable.
 
 Images: `edge` follows `main`, releases are tagged `<version>`,
 `<major>.<minor>` and `latest`. Every week `edge` and the latest release are
-rebuilt, so they take in the Alpine security updates.
+rebuilt, so they take in the Alpine security updates; the latest release is
+rebuilt from its tag with the base images of `main`, so it also gets the
+current Go and Node.js fixes.
 
 ## Running it without a container
 
