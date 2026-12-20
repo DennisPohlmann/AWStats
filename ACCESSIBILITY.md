@@ -20,7 +20,11 @@ contrast setting, and on small phone screens.
   and the spinner ring do not move.
 - Motion: icons that change (theme, link copied), the share rings and the
   notices slide or turn in only without reduced motion; notices are read
-  out through a `role="status"` region.
+  out through a `role="status"` region. The summary numbers count up (for
+  0.8 seconds) only without reduced motion, and the hover effects of
+  tiles, charts and table bars are only decoration: they stay off on touch
+  devices and with reduced motion. The map tooltip names the country and
+  its value, which the countries table also shows.
 - Icon buttons (menu, close, period steps, copy link, theme) carry an
   `aria-label` that names what they do, and the theme button names the
   current theme. Opening the menu drawer moves the focus to its close

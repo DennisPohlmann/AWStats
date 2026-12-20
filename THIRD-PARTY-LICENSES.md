@@ -52,7 +52,7 @@ pinned in `webui/package-lock.json`.
 | simple-icons (operating system and browser icons) | 16.41.0 | CC0-1.0 | https://github.com/simple-icons/simple-icons |
 
 The API reference page (`/api`) bundles
-[@scalar/api-reference](https://github.com/scalar/scalar) 1.88.2 (MIT) and the
+[@scalar/api-reference](https://github.com/scalar/scalar) 1.89.0 (MIT) and the
 packages it depends on, among them Vue (MIT); their licenses are MIT, Apache-2.0,
 ISC, BSD-2-Clause, BSD-3-Clause, AFL-2.1 or BSD-3-Clause (json-schema) and MIT or
 CC0-1.0 (type-fest), see `webui/package-lock.json`.
