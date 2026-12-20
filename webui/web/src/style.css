@@ -1,4 +1,4 @@
-/* Light is the base; dark comes from the system setting or the theme switch. */
+/* Light is the base; dark comes from the theme switch (the system setting until the script has set it). */
 :root {
   color-scheme: light;
   --page: #f4f5f7; --surface: #ffffff; --surface-2: #f1f2f5; --side: #fbfbfc;

@@ -11,19 +11,21 @@ const store = {
   set: (k, v) => { try { localStorage.setItem(k, v); } catch { /* private mode */ } },
 };
 
+// Light or dark. The device setting only picks the start until the first click; the choice is kept.
 function useTheme() {
-  const [theme, setTheme] = useState(store.get('theme') || 'auto');
-  const [, tick] = useState(0);
-  useEffect(() => {
-    if (theme === 'auto') delete document.documentElement.dataset.theme; else document.documentElement.dataset.theme = theme;
-    store.set('theme', theme);
-    tick(x => x + 1);
-    const mq = matchMedia('(prefers-color-scheme: dark)');
-    const on = () => tick(x => x + 1);
-    mq.addEventListener('change', on);
-    return () => mq.removeEventListener('change', on);
-  }, [theme]);
-  return [theme, setTheme];
+  const [theme, setTheme] = useState(() => {
+    const kept = store.get('theme');
+    if (kept === 'light' || kept === 'dark') return kept;
+    return matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+  });
+  // set while rendering, so the chart colours computed in this same render read the new theme
+  document.documentElement.dataset.theme = theme;
+  const toggle = () => {
+    const next = theme === 'dark' ? 'light' : 'dark';
+    store.set('theme', next);
+    setTheme(next);
+  };
+  return [theme, toggle];
 }
 
 // Report period, picked like Grafana's time picker: a kind (month, year, custom range) and a range
@@ -206,19 +208,16 @@ function useActiveSection(ids, enabled) {
   return active;
 }
 
-// Theme button: automatic (system setting), light, dark, in turn. The icon shows the current one.
+// Theme button: switches between light and dark. The icon shows the current one.
 const THEME_ICONS = {
-  auto: <><circle cx="12" cy="12" r="8.5" /><path d="M12 3.5a8.5 8.5 0 0 1 0 17z" fill="currentColor" /></>,
   light: <><circle cx="12" cy="12" r="4" /><path d="M12 2.5v2M12 19.5v2M2.5 12h2M19.5 12h2M5.3 5.3l1.4 1.4M17.3 17.3l1.4 1.4M5.3 18.7l1.4-1.4M17.3 6.7l1.4-1.4" /></>,
   dark: <path d="M20 14.5A8.5 8.5 0 1 1 9.5 4a6.6 6.6 0 0 0 10.5 10.5z" />,
 };
-function ThemeButton({ theme, setTheme }) {
-  const names = { auto: t('Automatic'), light: t('Light'), dark: t('Dark') };
-  const order = ['auto', 'light', 'dark'];
-  const label = `${t('Theme')}: ${names[theme] || names.auto}`;
+function ThemeButton({ theme, toggle }) {
+  const label = `${t('Theme')}: ${theme === 'dark' ? t('Dark') : t('Light')}`;
   return (
-    <button className="btn icon" aria-label={label} title={label} onClick={() => setTheme(order[(order.indexOf(theme) + 1) % order.length])}>
-      <svg key={theme} className="swap" viewBox="0 0 24 24" aria-hidden="true">{THEME_ICONS[theme] || THEME_ICONS.auto}</svg>
+    <button className="btn icon" aria-label={label} title={label} onClick={toggle}>
+      <svg key={theme} className="swap" viewBox="0 0 24 24" aria-hidden="true">{THEME_ICONS[theme]}</svg>
     </button>
   );
 }
@@ -281,9 +280,9 @@ function LangMenu({ onChange }) {
 }
 
 function App() {
-  const [theme, setTheme] = useTheme();
+  const [theme, toggleTheme] = useTheme();
   const [, setLangTick] = useState(0);
-  const c = useMemo(css, [theme, document.documentElement.dataset.theme, matchMedia('(prefers-color-scheme: dark)').matches]);
+  const c = useMemo(css, [theme]);
   const [q, update] = useUrl();
   const [open, setOpen] = useState(false);
   const [toast, setToast] = useState(null);
@@ -379,7 +378,7 @@ function App() {
           {activePeriod && <PeriodPicker months={months} period={activePeriod} set={id => update({ period: id })} busy={summary.loading} />}
           <LangMenu onChange={() => setLangTick(x => x + 1)} />
           <CopyLink toast={text => setToast({ text, id: Date.now() })} />
-          <ThemeButton theme={theme} setTheme={setTheme} />
+          <ThemeButton theme={theme} toggle={toggleTheme} />
         </header>
         <Loading as="main" on={sites.loading || summary.loading} has={!!d || !!detail} rows={20}>
           {summary.error && <p className="error">{summary.error.message}</p>}
