@@ -25,6 +25,11 @@ contrast setting, and on small phone screens.
   `aria-label` that names what they do, and the theme button names the
   current theme. Opening the menu drawer moves the focus to its close
   button, and closing it gives the focus back to the menu button.
+- Site picker and language menu: the button opens a list with a search
+  field (a `combobox` with a `listbox`) that takes the focus. Typing
+  filters the list, the arrow keys move through the matches, Enter picks
+  one, Escape closes the list and gives the focus back to the button; an
+  empty result is announced through a `role="status"` region.
 - Charts never carry information alone: every chart has a table with the same
   values, and colors are not the only way to tell series apart.
 
