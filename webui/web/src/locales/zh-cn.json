@@ -214,5 +214,7 @@
   "Could not copy the link": "无法复制链接",
   "Layout": "布局",
   "Map and table": "地图和表格",
-  "Table only": "仅表格"
+  "Table only": "仅表格",
+  "Search": "搜索",
+  "No matches": "没有匹配项"
 }

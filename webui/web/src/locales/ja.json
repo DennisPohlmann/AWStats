@@ -214,5 +214,7 @@
   "Could not copy the link": "リンクをコピーできませんでした",
   "Layout": "表示",
   "Map and table": "地図と表",
-  "Table only": "表のみ"
+  "Table only": "表のみ",
+  "Search": "検索",
+  "No matches": "一致する項目はありません"
 }

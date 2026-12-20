@@ -92,15 +92,16 @@ input[type=search] { min-width: 260px; }
 .topbar .title { flex: 1; min-width: 200px; display: flex; align-items: baseline; gap: 12px; flex-wrap: wrap; }
 .topbar h1 { font-size: 19px; }
 /* the site picker in the title reads as the heading until hovered or focused */
-.topbar h1 select { font-weight: inherit; font-size: inherit; letter-spacing: inherit; max-width: 70vw; padding: 2px 8px; margin-inline-start: -9px;
-  background: transparent; border-color: transparent; cursor: pointer; text-overflow: ellipsis; field-sizing: content; }
-.topbar h1 select:hover, .topbar h1 select:focus-visible { background: var(--surface); border-color: var(--border); }
+.sitemenu > .trigger { font-weight: inherit; font-size: inherit; letter-spacing: inherit; max-width: 70vw; padding: 2px 6px 2px 8px; margin-inline-start: -9px;
+  background: transparent; border-color: transparent; }
+.sitemenu > .trigger:hover, .sitemenu > .trigger:focus-visible, .sitemenu > .trigger[aria-expanded=true] { background: var(--surface); border-color: var(--border); }
+.sitemenu .pop { inset-inline-start: -9px; font-size: 14px; font-weight: 400; letter-spacing: normal; }
 .topbar .title .muted { font-size: 12.5px; }
 /* icon buttons (menu, copy link, theme, period steps) stay compact squares, the language button a pill */
 .btn.icon { width: 34px; padding: 0; display: inline-grid; place-items: center; }
 .btn.menu-btn, .btn.close-btn, .scrim { display: none; }
 .btn.icon:disabled { background: var(--surface); }
-.btn.icon svg, .langmenu svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.btn.icon svg, .picker svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
 main { padding: 22px 28px 48px; display: grid; gap: 18px; max-width: 1360px; }
 main.solo { margin: 40px auto; }
 
@@ -109,13 +110,32 @@ main.solo { margin: 40px auto; }
 .seg button[aria-pressed=true] { background: var(--surface); color: var(--ink); box-shadow: 0 1px 2px rgba(0,0,0,.08); font-weight: 600; }
 .seg.small button { padding: 4px 8px; font-size: 12px; }
 
-.langmenu { position: relative; }
-.langmenu > .btn { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; }
-.langmenu ul { position: absolute; inset-inline-end: 0; top: calc(100% + 6px); z-index: 50; list-style: none; margin: 0; padding: 4px; min-width: 190px;
-  max-height: min(70vh, 560px); overflow-y: auto; background: var(--surface); border: 1px solid var(--border); border-radius: 10px; box-shadow: 0 8px 28px rgba(0,0,0,.16); }
-.langmenu li button { display: block; width: 100%; text-align: start; border: 0; background: none; padding: 6px 10px; border-radius: 7px; cursor: pointer; }
-.langmenu li button:hover { background: var(--surface-2); }
-.langmenu li button[aria-checked=true] { background: var(--accent-soft); color: var(--accent); font-weight: 600; }
+/* site picker and language menu: a button that opens a searchable list */
+.picker { position: relative; }
+.picker > .trigger { display: inline-flex; align-items: center; gap: 6px; min-width: 0; }
+.picker > .trigger .label { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.picker > .trigger .chev { width: 16px; height: 16px; flex: none; color: var(--muted); transition: transform .15s; }
+.picker > .trigger[aria-expanded=true] .chev { transform: rotate(180deg); }
+.langmenu > .trigger { font-size: 13px; }
+.picker .pop { position: absolute; top: calc(100% + 6px); z-index: 50; display: flex; flex-direction: column; width: max-content; min-width: 240px;
+  max-width: min(360px, calc(100vw - 24px)); max-height: min(70vh, 480px); background: var(--surface); border: 1px solid var(--border); border-radius: 12px;
+  box-shadow: 0 12px 36px rgba(0,0,0,.18); overflow: hidden; animation: pop-in .12s ease-out; }
+@keyframes pop-in { from { opacity: 0; transform: translateY(-4px); } }
+.langmenu .pop { inset-inline-end: 0; }
+.picker .find { position: relative; padding: 8px; border-bottom: 1px solid var(--border); }
+.picker .find svg { position: absolute; inset-inline-start: 18px; top: 50%; translate: 0 -50%; width: 16px; height: 16px; color: var(--muted); pointer-events: none; }
+.picker .find input { width: 100%; min-width: 0; padding-inline-start: 32px; background: var(--surface-2); border-color: transparent; }
+.picker .find input:focus { outline: 2px solid var(--accent); outline-offset: -1px; background: var(--surface); }
+.picker ul { list-style: none; margin: 0; padding: 4px; overflow-y: auto; overscroll-behavior: contain; }
+.picker li { display: flex; align-items: baseline; gap: 8px; padding: 7px 10px 7px 8px; border-radius: 8px; cursor: pointer; }
+.picker li.active { background: var(--surface-2); }
+.picker li[aria-selected=true] { color: var(--accent); font-weight: 600; }
+.picker li .check { flex: none; align-self: center; width: 16px; height: 16px; stroke-width: 2.4; }
+.picker li:not([aria-selected=true]) .check { visibility: hidden; }
+.picker li .name { overflow-wrap: anywhere; }
+.picker li .sub { margin: 0; margin-inline-start: auto; padding-inline-start: 12px; color: var(--muted); font-size: 12px; font-weight: 400; white-space: nowrap; }
+.picker .none { margin: 0; padding: 4px 16px 14px; color: var(--muted); font-size: 13px; }
+.picker .none:empty { display: none; }
 
 /* ---- reports ---- */
 .report { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 18px 20px 20px; min-width: 0; box-shadow: 0 1px 2px rgba(16,24,40,.03); }
@@ -317,8 +337,11 @@ details summary { cursor: pointer; color: var(--accent); margin-top: 10px; font-
   .topbar .title { min-width: 0; }
   .topbar h1 { font-size: 17px; overflow-wrap: anywhere; }
   /* the language button shows only its icon here; its aria-label still names the language */
-  .langmenu > .btn { width: 34px; padding: 0; justify-content: center; }
-  .langmenu > .btn > span { display: none; }
+  .langmenu > .trigger { width: 34px; padding: 0; justify-content: center; }
+  .langmenu > .trigger > :not(:first-child) { display: none; }
+  /* on phones the list opens across the screen, right under the header */
+  .picker { position: static; }
+  .picker .pop, .sitemenu .pop, .langmenu .pop { top: calc(100% + 4px); inset-inline: 12px; width: auto; max-width: none; min-width: 0; max-height: 70dvh; }
   .report > header .links { margin-inline-start: 0; }
   .tile { padding: 12px 12px 10px; }
   .tile .value { font-size: 22px; }
@@ -334,11 +357,12 @@ details summary { cursor: pointer; color: var(--accent); margin-top: 10px; font-
 @media (pointer: coarse) {
   select, input[type=search], .btn { min-height: 44px; font-size: 16px; }
   .menu a { padding-top: 10px; padding-bottom: 10px; }
+  .picker li { padding-block: 11px; }
   .menu .subs a { padding-top: 8px; padding-bottom: 8px; }
   .seg button { min-height: 36px; padding: 6px 12px; }
   .zoom button { width: 40px; height: 40px; }
   .link { padding: 6px 0; }
   /* header buttons look 36px tall but keep a 44px touch target; 16px text is only needed against iOS zoom in fields */
-  .btn.icon, .langmenu > .btn { position: relative; min-height: 36px; min-width: 36px; font-size: 13px; }
-  .btn.icon::after, .langmenu > .btn::after { content: ""; position: absolute; inset: -4px; }
+  .btn.icon, .langmenu > .trigger { position: relative; min-height: 36px; min-width: 36px; font-size: 13px; }
+  .btn.icon::after, .langmenu > .trigger::after { content: ""; position: absolute; inset: -4px; }
 }

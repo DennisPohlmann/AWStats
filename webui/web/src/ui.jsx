@@ -310,3 +310,64 @@ export function Loading({ on, has, rows = 12, label, as: Tag = 'div', className 
 export function Pending({ on }) {
   return useSlow(on) ? <span className="pending" aria-hidden="true" /> : null;
 }
+
+// A button that opens a searchable list (the site picker and the language menu). The focus stays in
+// the search field; the arrow keys move through the matches, Enter picks one, Escape closes.
+// items: [{ value, label, sub?, lang? }]; trigger: the button's content.
+export function Picker({ items, value, onPick, label, trigger, className = '' }) {
+  const [open, setOpen] = useState(false);
+  const [q, setQ] = useState('');
+  const [active, setActive] = useState(0);
+  const box = useRef(null);
+  const id = `picker-${className}`;
+  const needle = q.trim().toLocaleLowerCase();
+  const shown = needle ? items.filter(i => [i.label, i.sub, i.value].some(s => s && String(s).toLocaleLowerCase().includes(needle))) : items;
+  const show = on => { setQ(''); setActive(Math.max(0, items.findIndex(i => i.value === value))); setOpen(on); };
+  const close = refocus => { setOpen(false); if (refocus) box.current.querySelector('button').focus(); };
+  const pick = i => { if (!i) return; close(true); if (i.value !== value) onPick(i.value); };
+  useEffect(() => {
+    if (!open) return;
+    box.current.querySelector('input').focus();
+    const away = e => { if (!box.current.contains(e.target)) setOpen(false); };
+    document.addEventListener('pointerdown', away);
+    return () => document.removeEventListener('pointerdown', away);
+  }, [open]);
+  useEffect(() => { if (open) box.current.querySelector(`#${id}-${active}`)?.scrollIntoView({ block: 'nearest' }); }, [open, active, id]);
+  const key = e => {
+    const step = { ArrowDown: 1, ArrowUp: -1 }[e.key];
+    if (step && shown.length) { e.preventDefault(); setActive(a => (a + step + shown.length) % shown.length); }
+    else if (e.key === 'Enter') { e.preventDefault(); pick(shown[active]); }
+    else if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); close(true); }
+    else if (e.key === 'Tab') close(false);
+  };
+  return (
+    <div className={`picker ${className}`} ref={box}>
+      <button type="button" className="btn trigger" aria-haspopup="listbox" aria-expanded={open} aria-label={`${label}: ${items.find(i => i.value === value)?.label ?? ''}`}
+        onClick={() => (open ? close(false) : show(true))} onKeyDown={e => { if (!open && (e.key === 'ArrowDown' || e.key === 'ArrowUp')) { e.preventDefault(); show(true); } }}>
+        {trigger}
+        <svg className="chev" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 10l5 5 5-5" /></svg>
+      </button>
+      {open && (
+        <div className="pop">
+          <div className="find">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.5" /><path d="M16 16l4.5 4.5" /></svg>
+            <input type="search" role="combobox" aria-expanded="true" aria-controls={`${id}-list`} aria-autocomplete="list" aria-label={label}
+              aria-activedescendant={shown.length ? `${id}-${active}` : undefined} placeholder={t('Search')} value={q} autoComplete="off" spellCheck="false"
+              onChange={e => { setQ(e.target.value); setActive(0); }} onKeyDown={key} />
+          </div>
+          <ul role="listbox" id={`${id}-list`} aria-label={label}>
+            {shown.map((i, k) => (
+              <li key={i.value} id={`${id}-${k}`} role="option" aria-selected={i.value === value} className={k === active ? 'active' : undefined}
+                onPointerMove={() => setActive(k)} onClick={() => pick(i)}>
+                <svg className="check" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5" /></svg>
+                <span className="name" lang={i.lang}>{i.label}</span>
+                {i.sub && <span className="sub">{i.sub}</span>}
+              </li>
+            ))}
+          </ul>
+          <p className="none" role="status">{shown.length ? '' : t('No matches')}</p>
+        </div>
+      )}
+    </div>
+  );
+}

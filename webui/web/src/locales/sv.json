@@ -214,5 +214,7 @@
   "Could not copy the link": "Det gick inte att kopiera länken",
   "Layout": "Visning",
   "Map and table": "Karta och tabell",
-  "Table only": "Endast tabell"
+  "Table only": "Endast tabell",
+  "Search": "Sök",
+  "No matches": "Inga träffar"
 }

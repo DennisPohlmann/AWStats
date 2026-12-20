@@ -214,5 +214,7 @@
   "Could not copy the link": "Не вдалося скопіювати посилання",
   "Layout": "Вигляд",
   "Map and table": "Карта й таблиця",
-  "Table only": "Лише таблиця"
+  "Table only": "Лише таблиця",
+  "Search": "Пошук",
+  "No matches": "Нічого не знайдено"
 }

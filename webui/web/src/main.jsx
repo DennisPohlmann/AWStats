@@ -1,7 +1,7 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import './style.css';
-import { css, useApi, useSlow, Loading, Pending } from './ui.jsx';
+import { css, useApi, useSlow, Loading, Pending, Picker } from './ui.jsx';
 import { t, ym, date, LANGS, currentLang, setLang } from './i18n.js';
 import * as R from './reports.jsx';
 import { listFor, FullList, Versions, HostDetail, Forecast } from './lists.jsx';
@@ -241,41 +241,21 @@ function CopyLink({ toast }) {
   );
 }
 
-// Language menu: button with the current language, a list of all languages in their own names.
+// Language menu: every language in its own name, with its name in the current language beside it.
 function LangMenu({ onChange }) {
-  const [open, setOpen] = useState(false);
-  const box = useRef(null);
   const cur = LANGS.find(l => l.code === currentLang());
-  useEffect(() => {
-    if (!open) return;
-    box.current.querySelector('[aria-checked=true]')?.focus();
-    const away = e => { if (!box.current.contains(e.target)) setOpen(false); };
-    document.addEventListener('pointerdown', away);
-    return () => document.removeEventListener('pointerdown', away);
-  }, [open]);
-  const key = e => {
-    const items = [...box.current.querySelectorAll('[role=menuitemradio]')];
-    const i = items.indexOf(document.activeElement);
-    const to = { ArrowDown: i + 1, ArrowUp: i - 1, Home: 0, End: items.length - 1 }[e.key];
-    if (to !== undefined) { e.preventDefault(); items[(to + items.length) % items.length].focus(); }
-    if (e.key === 'Escape' || e.key === 'Tab') { setOpen(false); if (e.key === 'Escape') box.current.querySelector('button').focus(); }
-  };
+  let names;
+  try { names = new Intl.DisplayNames([cur.intl], { type: 'language' }); } catch { names = null; }
+  const items = LANGS.map(l => {
+    const sub = names?.of(l.code);
+    return { value: l.code, label: l.name, lang: l.intl, sub: sub && sub.toLocaleLowerCase() !== l.name.toLocaleLowerCase() ? sub : undefined };
+  });
   return (
-    <div className="langmenu" ref={box} onKeyDown={open ? key : undefined}>
-      <button className="btn" aria-haspopup="menu" aria-expanded={open} aria-label={`${t('Language')}: ${cur.name}`} onClick={() => setOpen(o => !o)}>
+    <Picker className="langmenu" label={t('Language')} items={items} value={cur.code} onPick={code => { setLang(code); onChange(); }}
+      trigger={<>
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 5h9M7.5 3v2M10.5 5c-.6 4-3 8-7 10M5 9c1.5 3 3.5 5 6 6M13 21l4-10 4 10M14.5 17.5h5" /></svg>
-        <span lang={cur.intl}>{cur.name}</span>
-      </button>
-      {open && (
-        <ul role="menu" aria-label={t('Language')}>
-          {LANGS.map(l => (
-            <li key={l.code} role="none">
-              <button role="menuitemradio" aria-checked={l === cur} lang={l.intl} onClick={() => { setOpen(false); setLang(l.code); onChange(); box.current.querySelector('button').focus(); }}>{l.name}</button>
-            </li>
-          ))}
-        </ul>
-      )}
-    </div>
+        <span className="label" lang={cur.intl}>{cur.name}</span>
+      </>} />
   );
 }
 
@@ -331,10 +311,9 @@ function App() {
   }, [open]);
   // with more than one site, the site picker sits in place of the page title
   const siteSelect = () => (
-    <select aria-label={t('Statistics for')} value={activeSite || ''} onChange={e => { update({ site: e.target.value }); store.set('site', e.target.value); }}>
-      {siteNames.length > 1 && <option value={ALL}>{t('All sites')}</option>}
-      {siteNames.map(s => <option key={s}>{s}</option>)}
-    </select>
+    <Picker className="sitemenu" label={t('Statistics for')} value={activeSite || ''} onPick={v => { update({ site: v }); store.set('site', v); }}
+      items={[{ value: ALL, label: t('All sites') }, ...siteNames.map(s => ({ value: s, label: s }))]}
+      trigger={<span className="label">{siteLabel}</span>} />
   );
 
   if (sites.error) return <main className="solo"><p className="error">{t('API not reachable: {error}', { error: sites.error.message })}</p></main>;

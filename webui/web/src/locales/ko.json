@@ -214,5 +214,7 @@
   "Could not copy the link": "링크를 복사할 수 없습니다",
   "Layout": "보기",
   "Map and table": "지도 및 표",
-  "Table only": "표만"
+  "Table only": "표만",
+  "Search": "검색",
+  "No matches": "일치하는 항목 없음"
 }

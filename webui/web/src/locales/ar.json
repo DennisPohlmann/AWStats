@@ -214,5 +214,7 @@
   "Could not copy the link": "تعذّر نسخ الرابط",
   "Layout": "طريقة العرض",
   "Map and table": "الخريطة والجدول",
-  "Table only": "الجدول فقط"
+  "Table only": "الجدول فقط",
+  "Search": "بحث",
+  "No matches": "لا توجد نتائج"
 }

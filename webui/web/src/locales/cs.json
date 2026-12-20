@@ -214,5 +214,7 @@
   "Could not copy the link": "Odkaz se nepodařilo zkopírovat",
   "Layout": "Zobrazení",
   "Map and table": "Mapa a tabulka",
-  "Table only": "Jen tabulka"
+  "Table only": "Jen tabulka",
+  "Search": "Hledat",
+  "No matches": "Žádné výsledky"
 }

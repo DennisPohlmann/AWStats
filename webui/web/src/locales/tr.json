@@ -214,5 +214,7 @@
   "Could not copy the link": "Bağlantı kopyalanamadı",
   "Layout": "Görünüm",
   "Map and table": "Harita ve tablo",
-  "Table only": "Yalnızca tablo"
+  "Table only": "Yalnızca tablo",
+  "Search": "Ara",
+  "No matches": "Sonuç yok"
 }

@@ -214,5 +214,7 @@
   "Could not copy the link": "Impossibile copiare il link",
   "Layout": "Vista",
   "Map and table": "Mappa e tabella",
-  "Table only": "Solo tabella"
+  "Table only": "Solo tabella",
+  "Search": "Cerca",
+  "No matches": "Nessun risultato"
 }

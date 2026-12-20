@@ -214,5 +214,7 @@
   "Could not copy the link": "Не удалось скопировать ссылку",
   "Layout": "Вид",
   "Map and table": "Карта и таблица",
-  "Table only": "Только таблица"
+  "Table only": "Только таблица",
+  "Search": "Поиск",
+  "No matches": "Ничего не найдено"
 }

@@ -214,5 +214,7 @@
   "Could not copy the link": "Веза није могла да се копира",
   "Layout": "Приказ",
   "Map and table": "Мапа и табела",
-  "Table only": "Само табела"
+  "Table only": "Само табела",
+  "Search": "Претрага",
+  "No matches": "Нема резултата"
 }
