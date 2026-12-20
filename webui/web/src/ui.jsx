@@ -93,7 +93,7 @@ export function metricBarsOption(c, { x, rows, metrics, zoom = false, mark }) {
     grid: { left: 4, right: 4, top: 34, bottom: zoom ? 50 : 4, containLabel: true },
     legend: { top: 0, left: 0, textStyle: { color: c.ink2 }, icon: 'roundRect', itemWidth: 10, itemHeight: 10 },
     tooltip: {
-      ...tooltipBase(c), trigger: 'axis', axisPointer: { type: 'shadow', shadowStyle: { color: c.grid, opacity: 0.5 } },
+      ...tooltipBase(c), trigger: 'axis', axisPointer: { type: 'shadow', z: 0, shadowStyle: { color: c.grid, opacity: 0.5 } }, // z 0: the shadow lies behind the bars, not over them
       formatter: ps => `<div style="color:${c.muted}">${esc(ps[0].axisValueLabel)}</div>` +
         ps.map(p => { const m = metrics[p.seriesIndex]; return `<div>${dot(p.color)}<b>${esc(m.fmt(rows[p.dataIndex][m.key] || 0))}</b> <span style="color:${c.ink2}">${esc(m.name)}</span></div>`; }).join(''),
     },
@@ -102,6 +102,8 @@ export function metricBarsOption(c, { x, rows, metrics, zoom = false, mark }) {
     dataZoom: zoom ? [...(touch ? [] : [{ type: 'inside' }]), { type: 'slider', height: 20, bottom: 6, borderColor: c.grid, textStyle: { color: c.muted } }] : [],
     series: metrics.map(m => ({
       type: 'bar', name: m.name, barGap: '10%', barMaxWidth: 14, itemStyle: { color: c.m[m.key], borderRadius: [3, 3, 0, 0] },
+      // hover: every bar of the column keeps its full color (no default lightening) and glows in it
+      emphasis: { itemStyle: { color: c.m[m.key], shadowBlur: 12, shadowColor: c.m[m.key] } },
       data: rows.map(r => Math.round(1000 * (r[m.key] || 0) / max[m.key]) / 10),
     })),
   };
@@ -115,7 +117,8 @@ export function barOption(c, { x, y, name, fmt = n, horizontal = false, color })
     grid: { left: 8, right: 16, top: 12, bottom: 8, containLabel: true },
     tooltip: { ...tooltipBase(c), trigger: 'item', formatter: p => `<b>${esc(fmt(p.value))}</b> <span style="color:${c.ink2}">${esc(name)}</span><div style="color:${c.muted}">${esc(p.name)}</div>` },
     xAxis: horizontal ? val : cat, yAxis: horizontal ? { ...cat, inverse: true } : val,
-    series: [{ type: 'bar', name, data: y, barMaxWidth: 28, itemStyle: { color: color || c.series[0], borderRadius: horizontal ? [0, 4, 4, 0] : [4, 4, 0, 0] } }],
+    series: [{ type: 'bar', name, data: y, barMaxWidth: 28, itemStyle: { color: color || c.series[0], borderRadius: horizontal ? [0, 4, 4, 0] : [4, 4, 0, 0] },
+      emphasis: { focus: 'self' }, blur: { itemStyle: { opacity: 0.35 } } }],
   };
 }
 
@@ -131,7 +134,9 @@ export function donutOption(c, rows, { label = r => r.label || r.id, value = r =
     tooltip: { ...tooltipBase(c), trigger: 'item', formatter: p => `<b>${esc(fmt(p.value))}</b> (${esc(pct(p.value, total))})<div style="color:${c.ink2}">${esc(p.name)}</div>` },
     legend: { orient: 'vertical', right: 0, top: 'middle', textStyle: { color: c.ink2, width: 150, overflow: 'truncate' }, icon: 'roundRect', itemWidth: 10, itemHeight: 10,
       formatter: name => `${pct(top.find(d => d.name === name)?.value || 0, total)}  ${name}` }, // share first: a long name is truncated, the number never
-    series: [{ type: 'pie', radius: ['50%', '76%'], center: ['24%', '50%'], data: top, label: { show: false }, itemStyle: { borderColor: c.surface, borderWidth: 2, borderRadius: 4 }, emphasis: { scaleSize: 4 } }],
+    series: [{ type: 'pie', radius: ['50%', '76%'], center: ['24%', '50%'], data: top, label: { show: false }, itemStyle: { borderColor: c.surface, borderWidth: 2, borderRadius: 4 },
+      // hover: the segment grows, the others fade back
+      emphasis: { scaleSize: 8, focus: 'self' }, blur: { itemStyle: { opacity: 0.35 } } }],
   },
   // narrow (phone): donut on top, legend below it
   media: [{ query: { maxWidth: 520 }, option: {

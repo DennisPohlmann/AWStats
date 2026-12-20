@@ -159,8 +159,14 @@ main.solo { margin: 40px auto; }
 .facts dd { margin: 0; font-weight: 600; }
 .tiles { display: grid; gap: 12px; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); }
 .tiles.three { grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); margin-bottom: 14px; }
-.tile { position: relative; background: var(--surface-2); border-radius: 12px; padding: 14px 16px 12px; overflow: hidden; }
-.tile::before { content: ""; position: absolute; inset: 0 0 auto 0; height: 4px; background: var(--mc); }
+.tile { position: relative; background: var(--surface-2); border-radius: 12px; padding: 14px 16px 12px; overflow: hidden; transition: transform .15s, box-shadow .15s, background-color .15s; }
+.tile::before { content: ""; position: absolute; inset: 0 0 auto 0; height: 4px; background: var(--mc); transform-origin: top; transition: transform .15s; }
+/* hover: the tile lifts and takes on a tint of its metric color */
+@media (hover: hover) {
+  .tile:hover { transform: translateY(-2px); background: color-mix(in srgb, var(--mc) 9%, var(--surface-2));
+    box-shadow: 0 8px 18px -8px color-mix(in srgb, var(--mc) 55%, transparent); }
+  .tile:hover::before { transform: scaleY(1.5); }
+}
 .tile .label { color: var(--ink-2); font-size: 12.5px; font-weight: 500; }
 .tile .value { font-size: 26px; font-weight: 700; letter-spacing: -0.02em; margin-top: 2px; font-variant-numeric: tabular-nums; }
 .tile .per { color: var(--muted); font-size: 12px; }
@@ -226,7 +232,8 @@ tfoot tr.avg td:first-child, tfoot tr.others td:first-child { color: var(--muted
 .empty { color: var(--muted); background: var(--surface-2); border-radius: 10px; padding: 12px 14px; margin: 0; }
 .barcell { width: 26%; min-width: 120px; }
 .bars { display: grid; gap: 2px; }
-.bar { display: block; height: 4px; border-radius: 2px; background: var(--mc); }
+.bar { display: block; height: 4px; border-radius: 2px; background: var(--mc); transition: transform .15s; }
+@media (hover: hover) { tbody tr:hover .bar { transform: scaleY(1.5); } }
 .named { display: inline-flex; align-items: center; gap: 9px; }
 .named.ver { padding-inline-start: 22px; }
 .flag { width: 21px; height: 15.75px; border-radius: 3px; object-fit: cover; box-shadow: 0 0 0 1px var(--border); flex: none; }
@@ -260,6 +267,8 @@ main > .skeleton { min-height: 70vh; background: var(--surface); border: 1px sol
   .loading { animation: none; opacity: .55; }
   .pending { animation: none; border-top-color: color-mix(in srgb, var(--ink) 30%, transparent); }
   .swap, .app.open .close-btn svg, .ring circle + circle, .toast span { animation: none; }
+  .tile, .tile::before, .bar { transition: none; }
+  .tile:hover, .tile:hover::before, tbody tr:hover .bar { transform: none; }
 }
 .status { display: inline-flex; gap: 6px; align-items: center; font-family: var(--mono); font-size: 12.5px; }
 .status::before { content: ""; width: 8px; height: 8px; border-radius: 50%; background: var(--good); }
