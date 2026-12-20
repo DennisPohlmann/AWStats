@@ -6,7 +6,12 @@ const fs = require('fs');
 const crypto = require('crypto');
 const http = require('http');
 process.env.AWSTATS_DATA_DIR = path.join(__dirname, '../testdata/data');
-process.env.AWSTATS_CONF_DIR = path.join(__dirname, '../testdata/conf');
+// LogFile in testdata/conf is the absolute path build.sh ran under (e.g. /src in a container),
+// so the IP search gets its own config that points at the logs of this checkout.
+const confDir = fs.mkdtempSync(path.join(require('os').tmpdir(), 'awconf-'));
+for (const s of ['apache', 'nginx'])
+  fs.writeFileSync(path.join(confDir, `awstats.${s}.conf`), `LogFile="${path.join(__dirname, '../testdata/logs', `${s}-access.log`)}"\n`);
+process.env.AWSTATS_CONF_DIR = confDir;
 process.env.AWSTATS_AUDIT_LOG = 'false';
 const { api } = require('../server/index.js');
 const { forecast } = require('../server/forecast.js');
