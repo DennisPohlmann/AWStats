@@ -207,5 +207,13 @@
   "Entries": "Girişler",
   "Exits": "Çıkışlar",
   "Channel": "Kanal",
-  "Searches": "Aramalar"
+  "Searches": "Aramalar",
+  "Previous period": "Önceki dönem",
+  "Next period": "Sonraki dönem",
+  "Copy link": "Bağlantıyı kopyala",
+  "Link copied": "Bağlantı kopyalandı",
+  "Could not copy the link": "Bağlantı kopyalanamadı",
+  "Layout": "Görünüm",
+  "Map and table": "Harita ve tablo",
+  "Table only": "Yalnızca tablo"
 }

@@ -207,5 +207,13 @@
   "Entries": "진입 수",
   "Exits": "이탈 수",
   "Channel": "채널",
-  "Searches": "검색 수"
+  "Searches": "검색 수",
+  "Previous period": "이전 기간",
+  "Next period": "다음 기간",
+  "Copy link": "링크 복사",
+  "Link copied": "링크를 복사했습니다",
+  "Could not copy the link": "링크를 복사할 수 없습니다",
+  "Layout": "보기",
+  "Map and table": "지도 및 표",
+  "Table only": "표만"
 }

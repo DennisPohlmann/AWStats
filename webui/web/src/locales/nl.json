@@ -207,5 +207,13 @@
   "Entries": "Ingangen",
   "Exits": "Uitgangen",
   "Channel": "Kanaal",
-  "Searches": "Zoekopdrachten"
+  "Searches": "Zoekopdrachten",
+  "Previous period": "Vorige periode",
+  "Next period": "Volgende periode",
+  "Copy link": "Link kopiëren",
+  "Link copied": "Link gekopieerd",
+  "Could not copy the link": "Kan de link niet kopiëren",
+  "Layout": "Weergave",
+  "Map and table": "Kaart en tabel",
+  "Table only": "Alleen tabel"
 }

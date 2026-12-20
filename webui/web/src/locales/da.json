@@ -207,5 +207,13 @@
   "Entries": "Indgange",
   "Exits": "Udgange",
   "Channel": "Kanal",
-  "Searches": "Søgninger"
+  "Searches": "Søgninger",
+  "Previous period": "Forrige periode",
+  "Next period": "Næste periode",
+  "Copy link": "Kopiér link",
+  "Link copied": "Link kopieret",
+  "Could not copy the link": "Linket kunne ikke kopieres",
+  "Layout": "Visning",
+  "Map and table": "Kort og tabel",
+  "Table only": "Kun tabel"
 }

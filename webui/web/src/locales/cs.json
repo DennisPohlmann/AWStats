@@ -207,5 +207,13 @@
   "Entries": "Vstupy",
   "Exits": "Výstupy",
   "Channel": "Kanál",
-  "Searches": "Hledání"
+  "Searches": "Hledání",
+  "Previous period": "Předchozí období",
+  "Next period": "Následující období",
+  "Copy link": "Kopírovat odkaz",
+  "Link copied": "Odkaz zkopírován",
+  "Could not copy the link": "Odkaz se nepodařilo zkopírovat",
+  "Layout": "Zobrazení",
+  "Map and table": "Mapa a tabulka",
+  "Table only": "Jen tabulka"
 }

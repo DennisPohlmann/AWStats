@@ -207,5 +207,13 @@
   "Entries": "Ingångar",
   "Exits": "Utgångar",
   "Channel": "Kanal",
-  "Searches": "Sökningar"
+  "Searches": "Sökningar",
+  "Previous period": "Föregående period",
+  "Next period": "Nästa period",
+  "Copy link": "Kopiera länk",
+  "Link copied": "Länken kopierad",
+  "Could not copy the link": "Det gick inte att kopiera länken",
+  "Layout": "Visning",
+  "Map and table": "Karta och tabell",
+  "Table only": "Endast tabell"
 }

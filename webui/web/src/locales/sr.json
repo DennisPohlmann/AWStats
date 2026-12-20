@@ -207,5 +207,13 @@
   "Entries": "Улази",
   "Exits": "Изласци",
   "Channel": "Канал",
-  "Searches": "Претраге"
+  "Searches": "Претраге",
+  "Previous period": "Претходни период",
+  "Next period": "Следећи период",
+  "Copy link": "Копирај везу",
+  "Link copied": "Веза је копирана",
+  "Could not copy the link": "Веза није могла да се копира",
+  "Layout": "Приказ",
+  "Map and table": "Мапа и табела",
+  "Table only": "Само табела"
 }

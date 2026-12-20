@@ -207,5 +207,13 @@
   "Entries": "Entradas",
   "Exits": "Saídas",
   "Channel": "Canal",
-  "Searches": "Pesquisas"
+  "Searches": "Pesquisas",
+  "Previous period": "Período anterior",
+  "Next period": "Período seguinte",
+  "Copy link": "Copiar ligação",
+  "Link copied": "Ligação copiada",
+  "Could not copy the link": "Não foi possível copiar a ligação",
+  "Layout": "Vista",
+  "Map and table": "Mapa e tabela",
+  "Table only": "Só tabela"
 }

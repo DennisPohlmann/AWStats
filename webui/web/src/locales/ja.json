@@ -207,5 +207,13 @@
   "Entries": "入口数",
   "Exits": "出口数",
   "Channel": "チャネル",
-  "Searches": "検索数"
+  "Searches": "検索数",
+  "Previous period": "前の期間",
+  "Next period": "次の期間",
+  "Copy link": "リンクをコピー",
+  "Link copied": "リンクをコピーしました",
+  "Could not copy the link": "リンクをコピーできませんでした",
+  "Layout": "表示",
+  "Map and table": "地図と表",
+  "Table only": "表のみ"
 }

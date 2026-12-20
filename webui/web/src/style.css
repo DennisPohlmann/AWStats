@@ -54,6 +54,19 @@ h1, h2, h3 { margin: 0; letter-spacing: -0.01em; }
 .field { display: grid; gap: 4px; font-size: 12px; color: var(--muted); padding: 0 8px 14px; }
 .field select { width: 100%; }
 .period { display: flex; align-items: center; gap: 6px; }
+.stepper { display: inline-flex; align-items: center; gap: 4px; min-width: 0; }
+.step .ico { width: 12px; height: 12px; }
+.step.prev .ico, [dir=rtl] .step.next .ico { transform: scaleX(-1); }
+[dir=rtl] .step.prev .ico { transform: none; }
+.side-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+/* an icon that changes (theme, copied) turns in; the drawer's close button too as the drawer opens */
+.swap, .app.open .close-btn svg { animation: icon-in .25s ease-out; }
+@keyframes icon-in { from { transform: rotate(-90deg) scale(.5); opacity: 0; } }
+.toast { position: fixed; inset-block-end: calc(20px + env(safe-area-inset-bottom)); inset-inline: 0; z-index: 60; display: flex; justify-content: center; pointer-events: none; }
+.toast span { background: var(--ink); color: var(--page); border-radius: 10px; padding: 8px 14px; font-size: 13px; box-shadow: 0 8px 28px rgba(0,0,0,.2);
+  animation: toast-in .2s ease-out, toast-out .3s ease-in 2.3s forwards; }
+@keyframes toast-in { from { transform: translateY(12px); opacity: 0; } }
+@keyframes toast-out { to { transform: translateY(12px); opacity: 0; } }
 .period .span { font-size: 12.5px; white-space: nowrap; }
 select, input[type=search], .btn {
   background: var(--surface); border: 1px solid var(--border); border-radius: 9px; padding: 6px 10px; min-height: 34px;
@@ -85,10 +98,11 @@ input[type=search] { min-width: 260px; }
   background: transparent; border-color: transparent; cursor: pointer; text-overflow: ellipsis; field-sizing: content; }
 .topbar h1 select:hover, .topbar h1 select:focus-visible { background: var(--surface); border-color: var(--border); }
 .topbar .title .muted { font-size: 12.5px; }
-.menu-btn, .scrim { display: none; }
-/* the menu and language buttons stay compact, icon-sized squares or pills */
-.menu-btn { width: 34px; padding: 0; place-items: center; }
-.menu-btn svg, .langmenu svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+/* icon buttons (menu, copy link, theme, period steps) stay compact squares, the language button a pill */
+.btn.icon { width: 34px; padding: 0; display: inline-grid; place-items: center; }
+.btn.menu-btn, .btn.close-btn, .scrim { display: none; }
+.btn.icon:disabled { background: var(--surface); }
+.btn.icon svg, .langmenu svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
 main { padding: 22px 28px 48px; display: grid; gap: 18px; max-width: 1360px; }
 main.solo { margin: 40px auto; }
 
@@ -153,7 +167,15 @@ main.solo { margin: 40px auto; }
 .tile .value { font-size: 26px; font-weight: 700; letter-spacing: -0.02em; margin-top: 2px; font-variant-numeric: tabular-nums; }
 .tile .per { color: var(--muted); font-size: 12px; }
 .tile .nv { margin-top: 8px; padding-top: 8px; border-top: 1px dashed var(--axis); font-size: 12.5px; font-weight: 600; font-variant-numeric: tabular-nums; }
+.tile .nv { display: flex; align-items: center; gap: 4px; flex-wrap: wrap; }
 .tile .nv span { color: var(--muted); font-weight: 400; margin-inline-end: 4px; }
+.tile .nv .ring { display: inline-flex; align-items: center; gap: 5px; margin: 0 0 0 auto; font-size: 12px; }
+[dir=rtl] .tile .nv .ring { margin: 0 auto 0 0; }
+.ring svg { width: 16px; height: 16px; transform: rotate(-90deg); fill: none; stroke-width: 3; }
+.ring circle { stroke: color-mix(in srgb, var(--ink) 12%, transparent); }
+.ring circle + circle { stroke: var(--mc); stroke-linecap: round; animation: ring-in .6s ease-out; }
+@keyframes ring-in { from { stroke-dasharray: 0 100; } }
+.report > header .seg { align-self: center; }
 .m-unique { --mc: var(--m-unique); } .m-visits { --mc: var(--m-visits); } .m-pages { --mc: var(--m-pages); }
 .m-hits { --mc: var(--m-hits); } .m-bandwidth { --mc: var(--m-bandwidth); }
 
@@ -239,6 +261,7 @@ main > .skeleton { min-height: 70vh; background: var(--surface); border: 1px sol
   .skeleton { animation: none; }
   .loading { animation: none; opacity: .55; }
   .pending { animation: none; border-top-color: color-mix(in srgb, var(--ink) 30%, transparent); }
+  .swap, .app.open .close-btn svg, .ring circle + circle, .toast span { animation: none; }
 }
 .status { display: inline-flex; gap: 6px; align-items: center; font-family: var(--mono); font-size: 12.5px; }
 .status::before { content: ""; width: 8px; height: 8px; border-radius: 50%; background: var(--good); }
@@ -249,8 +272,10 @@ main > .skeleton { min-height: 70vh; background: var(--surface); border: 1px sol
 .note { background: var(--surface-2); border-radius: 10px; padding: 10px 12px; color: var(--ink-2); }
 details summary { cursor: pointer; color: var(--accent); margin-top: 10px; font-size: 13px; }
 
+/* mid-size screens: the header keeps one row; the reported period is spelt out in the summary */
+@media (min-width: 961px) and (max-width: 1400px) { .period .span { display: none; } }
+
 /* ---- phone and tablet: the menu becomes a drawer ---- */
-.side-theme { display: none; }
 @media (max-width: 960px) {
   html { scroll-padding-top: 130px; }
   .app, [dir=rtl] .app { grid-template-columns: 1fr; background: var(--page); }
@@ -258,11 +283,12 @@ details summary { cursor: pointer; color: var(--accent); margin-top: 10px; font-
     transition: transform .2s, visibility .2s; box-shadow: 0 0 40px rgba(0,0,0,.2); overscroll-behavior: contain;
     padding-bottom: calc(28px + env(safe-area-inset-bottom)); }
   [dir=rtl] .side { transform: translateX(100%); }
-  .app.open .side, [dir=rtl] .app.open .side { transform: none; visibility: visible; }
+  /* visible at once when opening, so its close button can take the focus */
+  .app.open .side, [dir=rtl] .app.open .side { transform: none; visibility: visible; transition: transform .2s; }
   .app.open .scrim { display: block; position: fixed; inset: 0; z-index: 30; border: 0; background: rgba(0,0,0,.35); }
-  .menu-btn { display: inline-grid; }
-  .theme { display: none; }
-  .side-theme { display: grid; }
+  .btn.menu-btn, .btn.close-btn { display: inline-grid; }
+  .side-head .brand { padding-bottom: 2px; }
+  .side-head { padding-bottom: 14px; }
   .topbar { padding: 10px 14px; gap: 8px; }
   main { padding: 14px 12px 40px; gap: 14px; }
   .report { padding: 14px; }
@@ -279,7 +305,8 @@ details summary { cursor: pointer; color: var(--accent); margin-top: 10px; font-
 @media (max-width: 600px) {
   .period { flex: 1 1 100%; order: 5; flex-wrap: wrap; }
   .period select { flex: 1 1 0; min-width: 0; }
-  .period select:first-child { flex: 0 0 auto; }
+  .period .seg, .stepper { flex: 1 1 100%; }
+  .period .seg button { flex: 1 1 auto; }
   .topbar .title { min-width: 0; }
   .topbar h1 { font-size: 17px; overflow-wrap: anywhere; }
   /* the language button shows only its icon here; its aria-label still names the language */
@@ -305,6 +332,6 @@ details summary { cursor: pointer; color: var(--accent); margin-top: 10px; font-
   .zoom button { width: 40px; height: 40px; }
   .link { padding: 6px 0; }
   /* header buttons look 36px tall but keep a 44px touch target; 16px text is only needed against iOS zoom in fields */
-  .menu-btn, .langmenu > .btn { position: relative; min-height: 36px; min-width: 36px; font-size: 13px; }
-  .menu-btn::after, .langmenu > .btn::after { content: ""; position: absolute; inset: -4px; }
+  .btn.icon, .langmenu > .btn { position: relative; min-height: 36px; min-width: 36px; font-size: 13px; }
+  .btn.icon::after, .langmenu > .btn::after { content: ""; position: absolute; inset: -4px; }
 }

@@ -64,6 +64,13 @@ function resolvePeriod(id, months, now) {
   return resolvePeriod('cm', months, now);
 }
 
+// The single month or year just before and just after the shown period, for the step buttons.
+function neighbours(period, months, now) {
+  if (period.kind === 'range') return {};
+  const singles = choices(period.kind, months, now).filter(c => c.single); // newest first
+  return { prev: singles.find(c => c.from < period.from), next: [...singles].reverse().find(c => c.to > period.to) };
+}
+
 function PeriodPicker({ months, period, set, busy }) {
   const slow = useSlow(busy);
   const now = thisMonth();
@@ -71,12 +78,18 @@ function PeriodPicker({ months, period, set, busy }) {
   const opts = l => l.map(c => <option key={c.id} value={c.id}>{c.label}</option>);
   const avail = [...new Set([...months, period.from, period.to])].sort().reverse();
   const range = (from, to) => set(`r${[from, to].sort().join('-')}`);
+  const { prev, next } = neighbours(period, months, now);
+  const kinds = [['month', t('Month'), 'cm'], ['year', t('Year'), 'cy'], ['range', t('Custom range'), `r${period.from}-${period.to}`]];
+  const step = (to, cls, label) => (
+    <button className={`btn icon step ${cls}`} disabled={!to} aria-label={label} title={to ? `${label}: ${to.label}` : label} onClick={() => set(to.id)}>
+      <span className="ico ico-chevron" aria-hidden="true" />
+    </button>
+  );
   return (
     <div className="period" role="group" aria-label={t('Reported period')} aria-busy={slow || undefined}>
-      <select aria-label={t('Period type')} value={period.kind}
-        onChange={e => set(e.target.value === 'month' ? 'cm' : e.target.value === 'year' ? 'cy' : `r${period.from}-${period.to}`)}>
-        <option value="month">{t('Month')}</option><option value="year">{t('Year')}</option><option value="range">{t('Custom range')}</option>
-      </select>
+      <div className="seg" role="group" aria-label={t('Period type')}>
+        {kinds.map(([k, label, id]) => <button key={k} aria-pressed={period.kind === k} onClick={() => period.kind !== k && set(id)}>{label}</button>)}
+      </div>
       {period.kind === 'range' ? (
         <>
           <select aria-label={t('From')} value={period.from} onChange={e => range(e.target.value, period.to)}>{avail.map(m => <option key={m} value={m}>{ym(m)}</option>)}</select>
@@ -84,10 +97,14 @@ function PeriodPicker({ months, period, set, busy }) {
           <select aria-label={t('To')} value={period.to} onChange={e => range(period.from, e.target.value)}>{avail.map(m => <option key={m} value={m}>{ym(m)}</option>)}</select>
         </>
       ) : (
-        <select aria-label={t('Period')} value={period.id} onChange={e => set(e.target.value)}>
-          <optgroup label={t('Quick ranges')}>{opts(list.filter(c => !c.single))}</optgroup>
-          <optgroup label={period.kind === 'month' ? t('Months') : t('Years')}>{opts(list.filter(c => c.single))}</optgroup>
-        </select>
+        <span className="stepper">
+          {step(prev, 'prev', t('Previous period'))}
+          <select aria-label={t('Period')} value={period.id} onChange={e => set(e.target.value)}>
+            <optgroup label={t('Quick ranges')}>{opts(list.filter(c => !c.single))}</optgroup>
+            <optgroup label={period.kind === 'month' ? t('Months') : t('Years')}>{opts(list.filter(c => c.single))}</optgroup>
+          </select>
+          {step(next, 'next', t('Next period'))}
+        </span>
       )}
       {period.kind !== 'range' && period.from !== period.to && <span className="muted span">{span(period.from, period.to)}</span>}
       <Pending on={busy} />
@@ -189,6 +206,42 @@ function useActiveSection(ids, enabled) {
   return active;
 }
 
+// Theme button: automatic (system setting), light, dark, in turn. The icon shows the current one.
+const THEME_ICONS = {
+  auto: <><circle cx="12" cy="12" r="8.5" /><path d="M12 3.5a8.5 8.5 0 0 1 0 17z" fill="currentColor" /></>,
+  light: <><circle cx="12" cy="12" r="4" /><path d="M12 2.5v2M12 19.5v2M2.5 12h2M19.5 12h2M5.3 5.3l1.4 1.4M17.3 17.3l1.4 1.4M5.3 18.7l1.4-1.4M17.3 6.7l1.4-1.4" /></>,
+  dark: <path d="M20 14.5A8.5 8.5 0 1 1 9.5 4a6.6 6.6 0 0 0 10.5 10.5z" />,
+};
+function ThemeButton({ theme, setTheme }) {
+  const names = { auto: t('Automatic'), light: t('Light'), dark: t('Dark') };
+  const order = ['auto', 'light', 'dark'];
+  const label = `${t('Theme')}: ${names[theme] || names.auto}`;
+  return (
+    <button className="btn icon" aria-label={label} title={label} onClick={() => setTheme(order[(order.indexOf(theme) + 1) % order.length])}>
+      <svg key={theme} className="swap" viewBox="0 0 24 24" aria-hidden="true">{THEME_ICONS[theme] || THEME_ICONS.auto}</svg>
+    </button>
+  );
+}
+
+// Copies the address of the current view (site, period, page and report are all in it).
+function CopyLink({ toast }) {
+  const [done, setDone] = useState(false);
+  useEffect(() => {
+    if (!done) return;
+    const id = setTimeout(() => setDone(false), 1600);
+    return () => clearTimeout(id);
+  }, [done]);
+  const copy = () => navigator.clipboard.writeText(location.href) // needs HTTPS or localhost
+    .then(() => { setDone(true); toast(t('Link copied')); }, () => toast(t('Could not copy the link')));
+  return (
+    <button className="btn icon" aria-label={t('Copy link')} title={t('Copy link')} onClick={copy}>
+      <svg key={done} className="swap" viewBox="0 0 24 24" aria-hidden="true">
+        <path d={done ? 'M5 12.5l4.5 4.5L19 7.5' : 'M10 13.5a4.5 4.5 0 0 0 6.8.5l3-3a4.5 4.5 0 0 0-6.4-6.4l-1.6 1.6M14 10.5a4.5 4.5 0 0 0-6.8-.5l-3 3a4.5 4.5 0 0 0 6.4 6.4l1.6-1.6'} />
+      </svg>
+    </button>
+  );
+}
+
 // Language menu: button with the current language, a list of all languages in their own names.
 function LangMenu({ onChange }) {
   const [open, setOpen] = useState(false);
@@ -233,6 +286,12 @@ function App() {
   const c = useMemo(css, [theme, document.documentElement.dataset.theme, matchMedia('(prefers-color-scheme: dark)').matches]);
   const [q, update] = useUrl();
   const [open, setOpen] = useState(false);
+  const [toast, setToast] = useState(null);
+  useEffect(() => {
+    if (!toast) return;
+    const id = setTimeout(() => setToast(null), 2600);
+    return () => clearTimeout(id);
+  }, [toast]);
   const sites = useApi('api/sites');
   const siteNames = Object.keys(sites.data || {});
   const site = q.get('site') || store.get('site') || '';
@@ -260,23 +319,22 @@ function App() {
   useEffect(() => { if (d && !view && location.hash.length > 1) document.getElementById(location.hash.slice(1))?.scrollIntoView(); }, [!!d]);
   useEffect(() => { document.title = activeSite ? `${t('Statistics for')} ${siteLabel} · AWStats` : 'AWStats'; });
 
-  // Escape closes the menu drawer on phones and tablets
+  // Escape closes the menu drawer on phones and tablets; opening it moves the focus to its close button
   useEffect(() => {
     if (!open) return;
+    document.querySelector('.close-btn')?.focus();
     const on = e => e.key === 'Escape' && setOpen(false);
     addEventListener('keydown', on);
-    return () => removeEventListener('keydown', on);
+    return () => {
+      removeEventListener('keydown', on);
+      if (document.querySelector('.side')?.contains(document.activeElement)) document.querySelector('.menu-btn')?.focus();
+    };
   }, [open]);
   // the same site picker sits in the menu and, with more than one site, in place of the page title
   const siteSelect = label => (
     <select aria-label={label} value={activeSite || ''} onChange={e => { update({ site: e.target.value }); store.set('site', e.target.value); }}>
       {siteNames.length > 1 && <option value={ALL}>{t('All sites')}</option>}
       {siteNames.map(s => <option key={s}>{s}</option>)}
-    </select>
-  );
-  const themeSelect = (
-    <select aria-label={t('Theme')} value={theme} onChange={e => setTheme(e.target.value)}>
-      <option value="auto">{t('Automatic')}</option><option value="light">{t('Light')}</option><option value="dark">{t('Dark')}</option>
     </select>
   );
 
@@ -297,17 +355,21 @@ function App() {
   return (
     <div className={`app ${open ? 'open' : ''}`}>
       <aside className="side">
+        <div className="side-head">
         <a className="brand" href={`${location.pathname}${location.search}#summary`} onClick={e => { e.preventDefault(); goto('summary'); }}><img className="logo" src={`${import.meta.env.BASE_URL}favicon.svg`} alt="" />AWStats</a>
+          <button className="btn icon close-btn" aria-label={t('Close menu')} onClick={() => setOpen(false)}>
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" /></svg>
+          </button>
+        </div>
         <label className="field"><span>{t('Statistics for')}</span>
           {siteSelect()}
         </label>
         <Menu groups={groups} view={view} active={active} goto={goto} go={go} />
-        <label className="field side-theme"><span>{t('Theme')}</span>{themeSelect}</label>
       </aside>
       <button className="scrim" aria-label={t('Close menu')} onClick={() => setOpen(false)} />
       <div className="content">
         <header className="topbar">
-          <button className="btn menu-btn" aria-label={t('Menu')} aria-expanded={open} onClick={() => setOpen(o => !o)}>
+          <button className="btn icon menu-btn" aria-label={t('Menu')} aria-expanded={open} onClick={() => setOpen(o => !o)}>
             <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16" /></svg>
           </button>
           <div className="title">
@@ -316,7 +378,8 @@ function App() {
           </div>
           {activePeriod && <PeriodPicker months={months} period={activePeriod} set={id => update({ period: id })} busy={summary.loading} />}
           <LangMenu onChange={() => setLangTick(x => x + 1)} />
-          <span className="theme">{themeSelect}</span>
+          <CopyLink toast={text => setToast({ text, id: Date.now() })} />
+          <ThemeButton theme={theme} setTheme={setTheme} />
         </header>
         <Loading as="main" on={sites.loading || summary.loading} has={!!d || !!detail} rows={20}>
           {summary.error && <p className="error">{summary.error.message}</p>}
@@ -361,6 +424,7 @@ function App() {
           )}
         </Loading>
       </div>
+      <div className="toast" role="status">{toast && <span key={toast.id}>{toast.text}</span>}</div>
     </div>
   );
 }

@@ -207,5 +207,13 @@
   "Entries": "进入次数",
   "Exits": "退出次数",
   "Channel": "渠道",
-  "Searches": "搜索次数"
+  "Searches": "搜索次数",
+  "Previous period": "上一时段",
+  "Next period": "下一时段",
+  "Copy link": "复制链接",
+  "Link copied": "链接已复制",
+  "Could not copy the link": "无法复制链接",
+  "Layout": "布局",
+  "Map and table": "地图和表格",
+  "Table only": "仅表格"
 }

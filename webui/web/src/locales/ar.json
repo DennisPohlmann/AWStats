@@ -207,5 +207,13 @@
   "Entries": "مرات الدخول",
   "Exits": "مرات الخروج",
   "Channel": "القناة",
-  "Searches": "عمليات البحث"
+  "Searches": "عمليات البحث",
+  "Previous period": "الفترة السابقة",
+  "Next period": "الفترة التالية",
+  "Copy link": "نسخ الرابط",
+  "Link copied": "تم نسخ الرابط",
+  "Could not copy the link": "تعذّر نسخ الرابط",
+  "Layout": "طريقة العرض",
+  "Map and table": "الخريطة والجدول",
+  "Table only": "الجدول فقط"
 }

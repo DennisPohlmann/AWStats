@@ -207,5 +207,13 @@
   "Entries": "進入次數",
   "Exits": "離開次數",
   "Channel": "管道",
-  "Searches": "搜尋次數"
+  "Searches": "搜尋次數",
+  "Previous period": "上一期間",
+  "Next period": "下一期間",
+  "Copy link": "複製連結",
+  "Link copied": "已複製連結",
+  "Could not copy the link": "無法複製連結",
+  "Layout": "版面",
+  "Map and table": "地圖與表格",
+  "Table only": "僅表格"
 }

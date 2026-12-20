@@ -207,5 +207,13 @@
   "Entries": "Входи",
   "Exits": "Виходи",
   "Channel": "Канал",
-  "Searches": "Запити"
+  "Searches": "Запити",
+  "Previous period": "Попередній період",
+  "Next period": "Наступний період",
+  "Copy link": "Копіювати посилання",
+  "Link copied": "Посилання скопійовано",
+  "Could not copy the link": "Не вдалося скопіювати посилання",
+  "Layout": "Вигляд",
+  "Map and table": "Карта й таблиця",
+  "Table only": "Лише таблиця"
 }

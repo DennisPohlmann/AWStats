@@ -18,6 +18,13 @@ contrast setting, and on small phone screens.
   ("Loading data …" in the interface language), and the part being
   replaced carries `aria-busy`. With reduced motion the placeholder bars
   and the spinner ring do not move.
+- Motion: icons that change (theme, link copied), the share rings and the
+  notices slide or turn in only without reduced motion; notices are read
+  out through a `role="status"` region.
+- Icon buttons (menu, close, period steps, copy link, theme) carry an
+  `aria-label` that names what they do, and the theme button names the
+  current theme. Opening the menu drawer moves the focus to its close
+  button, and closing it gives the focus back to the menu button.
 - Charts never carry information alone: every chart has a table with the same
   values, and colors are not the only way to tell series apart.
 
