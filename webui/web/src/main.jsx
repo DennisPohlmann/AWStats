@@ -329,9 +329,9 @@ function App() {
       if (document.querySelector('.side')?.contains(document.activeElement)) document.querySelector('.menu-btn')?.focus();
     };
   }, [open]);
-  // the same site picker sits in the menu and, with more than one site, in place of the page title
-  const siteSelect = label => (
-    <select aria-label={label} value={activeSite || ''} onChange={e => { update({ site: e.target.value }); store.set('site', e.target.value); }}>
+  // with more than one site, the site picker sits in place of the page title
+  const siteSelect = () => (
+    <select aria-label={t('Statistics for')} value={activeSite || ''} onChange={e => { update({ site: e.target.value }); store.set('site', e.target.value); }}>
       {siteNames.length > 1 && <option value={ALL}>{t('All sites')}</option>}
       {siteNames.map(s => <option key={s}>{s}</option>)}
     </select>
@@ -360,9 +360,6 @@ function App() {
             <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" /></svg>
           </button>
         </div>
-        <label className="field"><span>{t('Statistics for')}</span>
-          {siteSelect()}
-        </label>
         <Menu groups={groups} view={view} active={active} goto={goto} go={go} />
       </aside>
       <button className="scrim" aria-label={t('Close menu')} onClick={() => setOpen(false)} />
@@ -372,7 +369,7 @@ function App() {
             <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16" /></svg>
           </button>
           <div className="title">
-            <h1>{siteNames.length > 1 ? siteSelect(t('Statistics for')) : siteLabel}</h1>
+            <h1>{siteNames.length > 1 ? siteSelect() : siteLabel}</h1>
             {d && <span className="muted">{t('Last update')}: {date(d.general.LastUpdate)}</span>}
           </div>
           {activePeriod && <PeriodPicker months={months} period={activePeriod} set={id => update({ period: id })} busy={summary.loading} />}
