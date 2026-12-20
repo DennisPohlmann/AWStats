@@ -3,7 +3,8 @@ import * as echarts from 'echarts/core';
 import { LineChart, BarChart, PieChart, MapChart } from 'echarts/charts';
 import { GridComponent, TooltipComponent, LegendComponent, DataZoomComponent, TitleComponent, GeoComponent, VisualMapComponent } from 'echarts/components';
 import { CanvasRenderer } from 'echarts/renderers';
-import { t, n, pct, currentLang } from './i18n.js';
+import { t, n, pct, currentLang, country } from './i18n.js';
+import { flagUrl } from './icons.jsx';
 
 echarts.use([LineChart, BarChart, PieChart, MapChart, TitleComponent, GridComponent, TooltipComponent, LegendComponent, DataZoomComponent, GeoComponent, VisualMapComponent, CanvasRenderer]);
 export { echarts };
@@ -145,7 +146,13 @@ export function mapOption(c, { data, name, fmt = n }) {
   const vals = data.map(d => d.value), lo = Math.min(...vals, 1e15), hi = Math.max(...vals, 1);
   const max = Math.log10(hi), min = Math.min(Math.log10(Math.max(lo, 1)), max - 1);
   return { baseOption: {
-    tooltip: { ...tooltipBase(c), trigger: 'item', formatter: p => (p.data ? `<b>${esc(fmt(p.data.raw))}</b> <span style="color:${c.ink2}">${esc(name)}</span><div style="color:${c.muted}">${esc(p.data.label)}</div>` : '') },
+    tooltip: { ...tooltipBase(c), trigger: 'item', formatter: p => {
+      // every country gets its flag and name, also one without visits (it has no data item)
+      const url = flagUrl(p.name);
+      const flag = url ? `<img src="${esc(url)}" alt="" style="width:21px;height:15.75px;border-radius:3px;object-fit:cover;box-shadow:0 0 0 1px ${c.axis};flex:none">` : '';
+      return `<div style="display:flex;align-items:center;gap:6px">${flag}<span>${esc(country(p.name, p.data?.label))}</span></div>`
+        + `<div><b>${esc(fmt(p.data?.raw ?? 0))}</b> <span style="color:${c.ink2}">${esc(name)}</span></div>`;
+    } },
     visualMap: { min, max, left: 8, bottom: 8, calculable: false, itemWidth: 10, itemHeight: 90, text: [fmt(hi), fmt(Math.round(10 ** min))], formatter: v => fmt(Math.round(10 ** v)), textStyle: { color: c.muted }, inRange: { color: c.mapRamp } },
     series: [{
       type: 'map', map: 'world', roam: !touch, zoom: 1.15, top: 8, bottom: 8, scaleLimit: { min: 1, max: 8 }, selectedMode: false,

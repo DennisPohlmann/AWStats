@@ -10,9 +10,10 @@ const flagUrls = import.meta.glob('../../node_modules/flag-icons/flags/4x3/*.svg
 // key: the file name (de, gb-sct, pt-20); a pattern on it stopped the whole interface when flag-icons added digits
 const flags = Object.fromEntries(Object.entries(flagUrls).map(([p, url]) => [p.split('/').pop().slice(0, -4), url]));
 
+export const flagUrl = id => flags[id === 'uk' ? 'gb' : String(id).toLowerCase()];
+
 export function Flag({ id }) {
-  const code = id === 'uk' ? 'gb' : String(id).toLowerCase();
-  const url = flags[code];
+  const url = flagUrl(id);
   if (url) return <img className="flag" src={url} alt="" />;
   if (id === 'ip') return <span className="flag none" aria-hidden="true">?</span>;
   return <span className="flag none" aria-hidden="true"><span className="ico ico-globe" /></span>;
