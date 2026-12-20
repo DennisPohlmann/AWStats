@@ -98,9 +98,10 @@ data directory is readable.
 
 Images: `edge` follows `main`, releases are tagged `<version>`,
 `<major>.<minor>` and `latest`. Every week `edge` and the latest release are
-rebuilt, so they take in the Alpine security updates; the latest release is
-rebuilt from its tag with the base images of `main`, so it also gets the
-current Go and Node.js fixes.
+rebuilt; the latest release is rebuilt from its tag with the Dockerfile of
+`main`, so both get the current Debian, Go and Node.js fixes. The image is
+distroless: only Node.js, CA certificates and time zone data, no shell,
+package manager, `wget` or `curl`.
 
 ## Running it without a container
 

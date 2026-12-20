@@ -28,7 +28,10 @@
 # webui/README.md.
 
 # Base images pinned by digest, so Dependabot can update them (a new digest
-# behind the same tag is an Alpine, Node or Go patch).
+# behind the same tag is a Debian, Node or Go patch). Both run-time images are
+# distroless: no shell, no package manager, no wget or other tools, only the
+# program, CA certificates and time zone data. LogFile="command |" therefore
+# needs the updater outside a container; .gz logs are read directly.
 FROM golang:1.27-alpine@sha256:5f45016684b61f62471a0fb44e9f5db16a4583df2cd2897c8e601123415c124d AS go
 ARG VERSION=dev
 WORKDIR /src
@@ -36,19 +39,16 @@ COPY go.mod go.sum ./
 COPY cmd/ ./cmd/
 RUN CGO_ENABLED=0 go build -trimpath -ldflags "-s -w -X main.version=${VERSION}" -o /awstats ./cmd/awstats
 
-FROM alpine:3.25@sha256:deacde40308b959536d03736c06b3d40e090189155a25fe244ec5c606cf9dc2e AS updater
+FROM gcr.io/distroless/static-debian13:nonroot@sha256:8ce6dd87e9823c5b48dcfb2c8604714ccb351ce59607327bcc4957448da279b5 AS updater
 ARG VERSION=dev
 LABEL org.opencontainers.image.title="awstats-updater" \
       org.opencontainers.image.description="AWStats updater: web server logs to AWStats data files" \
       org.opencontainers.image.licenses="GPL-3.0-or-later" \
       org.opencontainers.image.version="${VERSION}"
-# Alpine security updates newer than the base image; sh stays for LogFile="command |".
-RUN apk upgrade --no-cache \
- && adduser -D -H -u 1000 awstats
 COPY --from=go /awstats /usr/local/bin/awstats
 COPY LICENSE /usr/share/licenses/awstats/LICENSE
-USER awstats
-ENTRYPOINT ["awstats"]
+USER 1000:1000
+ENTRYPOINT ["/usr/local/bin/awstats"]
 CMD ["-all", "-every=1h"]
 
 FROM node:26-alpine@sha256:df75aada7d777a1df91caffb68473c444bd6c9704280d878e6d66b4f638a58d3 AS build
@@ -60,21 +60,16 @@ COPY webui/ ./
 RUN npm run build
 
 # web: the last stage, so a plain "docker build" gives the web interface.
-FROM node:26-alpine@sha256:df75aada7d777a1df91caffb68473c444bd6c9704280d878e6d66b4f638a58d3 AS web
+FROM gcr.io/distroless/nodejs26-debian13:nonroot@sha256:1999add58ac3e8267655ac284abb7a518edd4bc39c2d41fa77beb50844421661 AS web
 ARG VERSION=dev
 LABEL org.opencontainers.image.title="awstats" \
       org.opencontainers.image.description="AWStats web interface for AWStats data files" \
       org.opencontainers.image.licenses="GPL-3.0-or-later" \
       org.opencontainers.image.version="${VERSION}"
 WORKDIR /app
-# Alpine security updates newer than the base image. npm, npx, corepack and
-# yarn are not needed at run time (the server has no dependencies) and only
-# add packages for the image scan to find.
-RUN apk upgrade --no-cache \
- && rm -rf /usr/local/lib/node_modules/npm /usr/local/lib/node_modules/corepack \
-      /usr/local/bin/npm /usr/local/bin/npx /usr/local/bin/corepack \
-      /opt/yarn-* /usr/local/bin/yarn /usr/local/bin/yarnpkg /root/.npm
-ENV NODE_ENV=production \
+# PATH: "docker exec -i awstats node server/mcp.js" finds node.
+ENV PATH=/nodejs/bin:/usr/local/bin:/usr/bin:/bin \
+    NODE_ENV=production \
     HOST=0.0.0.0 \
     PORT=3000 \
     AWSTATS_DATA_DIR=/var/lib/awstats \
@@ -83,8 +78,10 @@ ENV NODE_ENV=production \
 COPY --from=build /src/server ./server
 COPY --from=build /src/web/dist ./web/dist
 COPY LICENSE ./
-USER node
+USER 1000:1000
 EXPOSE 3000
+# Exec form: there is no shell to run a command string.
 HEALTHCHECK --interval=30s --timeout=5s --start-period=10s \
-  CMD node -e "fetch('http://127.0.0.1:'+(process.env.PORT||3000)+'/healthz').then(r=>process.exit(r.ok?0:1),()=>process.exit(1))"
-CMD ["node", "server/index.js"]
+  CMD ["node", "-e", "fetch('http://127.0.0.1:'+(process.env.PORT||3000)+'/healthz').then(r=>process.exit(r.ok?0:1),()=>process.exit(1))"]
+ENTRYPOINT ["node"]
+CMD ["server/index.js"]

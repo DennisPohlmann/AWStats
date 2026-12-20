@@ -68,7 +68,7 @@ updates:
         patterns: ["*"]
 
   # Base image in the Dockerfile, pinned by digest: a new digest behind the
-  # same tag is an Alpine or Node patch, so it is checked daily. Node majors
+  # same tag is a Debian, Go or Node patch, so it is checked daily. Node majors
   # stay a manual decision.
   - package-ecosystem: docker
     directory: /

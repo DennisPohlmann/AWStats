@@ -81,8 +81,8 @@ binaries and the built web interface, and the container images
 `ghcr.io/dennispohlmann/awstats` and `ghcr.io/dennispohlmann/awstats-updater`
 with the tags `<version>`, `<major>.<minor>` and `latest`. Every push to
 `main` publishes `edge`. Every week `edge` is rebuilt from `main` and the
-last release from its tag with the base images pinned on `main`, so both take
-in the Alpine security updates and the current Go and Node.js fixes.
+last release from its tag with the Dockerfile of `main`, so both take in the
+current base image (Debian, Go and Node.js) fixes.
 
 Write the subject in plain English and say in the body why the change is
 needed and what a user notices.

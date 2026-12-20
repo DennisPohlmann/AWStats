@@ -9,7 +9,7 @@ import (
 	"strconv"
 	"strings"
 	"time"
-	_ "time/tzdata" // zone names for the timezone plugin; the Alpine image has no zoneinfo
+	_ "time/tzdata" // zone names for the timezone plugin; works without a zoneinfo directory
 )
 
 // config holds the awstats.<site>.conf values the update process uses, after the

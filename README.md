@@ -99,7 +99,10 @@ AWSTATS_LOGS=/var/log/nginx docker compose up -d     # -> http://127.0.0.1:3000
 [`docker-compose.yml`](docker-compose.yml) starts the web interface and the
 updater, which updates every config in `/etc/awstats` once an hour. In the
 configs, `DirData` must be `/var/lib/awstats` and `LogFile` a path under
-`AWSTATS_LOGS`; the data directory must be writable for uid 1000.
+`AWSTATS_LOGS`; the data directory must be writable for uid 1000. The
+updater image is distroless (the static binary, CA certificates and time zone
+data, no shell): `LogFile` must be a plain or `.gz` file there, because
+`LogFile="cmd |"` needs a shell.
 `docker compose run --rm updater -config=example.com` updates one site now.
 
 ### Both without containers
