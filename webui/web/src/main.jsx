@@ -349,7 +349,7 @@ function App() {
           </button>
           <div className="title">
             <h1>{siteNames.length > 1 ? siteSelect() : siteLabel}</h1>
-            {d && <span className="muted">{t('Last update')}: {date(d.general.LastUpdate)}</span>}
+            {d?.general.LastUpdate && <span className="muted">{t('Last update')}: {date(d.general.LastUpdate)}</span>}
           </div>
           {activePeriod && <PeriodPicker months={months} period={activePeriod} set={id => update({ period: id })} busy={summary.loading} />}
           <LangMenu onChange={() => setLangTick(x => x + 1)} />
