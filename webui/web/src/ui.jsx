@@ -48,6 +48,28 @@ export function EChart({ option, className = 'chart', onClick, label, chartRef }
   return <div ref={el} className={className} role="img" aria-label={label} />;
 }
 
+// A number that counts up from 0 when it first shows and runs from the old to the new value when it changes
+// (period, site), in a short ease-out. Reduced motion shows the value at once.
+const still = () => typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
+export function CountUp({ value, fmt = n, ms = 800 }) {
+  const [shown, setShown] = useState(() => (still() ? value : 0));
+  const from = useRef(shown);
+  useEffect(() => {
+    if (still() || !Number.isFinite(value)) { from.current = value; setShown(value); return; }
+    const a = Number.isFinite(from.current) ? from.current : 0, start = performance.now();
+    let raf;
+    const step = now => {
+      const p = Math.min(1, (now - start) / ms);
+      from.current = a + (value - a) * (1 - (1 - p) ** 3);
+      setShown(from.current);
+      if (p < 1) raf = requestAnimationFrame(step);
+    };
+    raf = requestAnimationFrame(step);
+    return () => cancelAnimationFrame(raf);
+  }, [value]);
+  return fmt(Number.isFinite(shown) ? Math.round(shown) : shown);
+}
+
 const tooltipBase = c => ({
   backgroundColor: c.surface, borderColor: c.axis, textStyle: { color: c.ink, fontFamily: 'inherit' }, confine: true,
 });
