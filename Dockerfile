@@ -32,7 +32,7 @@
 # distroless: no shell, no package manager, no wget or other tools, only the
 # program, CA certificates and time zone data. LogFile="command |" therefore
 # needs the updater outside a container; .gz logs are read directly.
-FROM golang:1.27-alpine@sha256:5f45016684b61f62471a0fb44e9f5db16a4583df2cd2897c8e601123415c124d AS go
+FROM golang:1.27-alpine@sha256:8a75a689dd0c842764e6df05ff6d8a06fd2c2824f3668352f747bef28e6b39fa AS go
 ARG VERSION=dev
 WORKDIR /src
 COPY go.mod go.sum ./
@@ -51,7 +51,7 @@ USER 1000:1000
 ENTRYPOINT ["/usr/local/bin/awstats"]
 CMD ["-all", "-every=1h"]
 
-FROM node:26-alpine@sha256:df75aada7d777a1df91caffb68473c444bd6c9704280d878e6d66b4f638a58d3 AS build
+FROM node:26-alpine@sha256:5f34ae846dc28d3666d2929d94301a3cf79ca946c36f467525ee869dfb171e33 AS build
 ENV NPM_CONFIG_UPDATE_NOTIFIER=false
 WORKDIR /src
 COPY webui/package.json webui/package-lock.json ./
