@@ -182,7 +182,7 @@ export function mapOption(c, { data, name, fmt = n }) {
     } },
     visualMap: { min, max, left: 8, bottom: 8, calculable: false, itemWidth: 10, itemHeight: 90, text: [fmt(hi), fmt(Math.round(10 ** min))], formatter: v => fmt(Math.round(10 ** v)), textStyle: { color: c.muted }, inRange: { color: c.mapRamp } },
     series: [{
-      type: 'map', map: 'world', roam: !touch, zoom: 1.15, top: 8, bottom: 8, scaleLimit: { min: 1, max: 8 }, selectedMode: false,
+      type: 'map', map: 'world', roam: !touch, zoom: 1, top: 8, bottom: 8, scaleLimit: { min: 1, max: 8 }, selectedMode: false,
       itemStyle: { areaColor: c.mapNone, borderColor: c.surface, borderWidth: 0.6 },
       // hover keeps the country's scale color (null areaColor and color) and outlines it instead
       emphasis: { label: { show: false }, itemStyle: { areaColor: null, color: null, borderColor: c.ink, borderWidth: 1.2 } },

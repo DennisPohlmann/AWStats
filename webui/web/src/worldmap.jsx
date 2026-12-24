@@ -5,11 +5,11 @@ import { echarts, EChart, mapOption, touch } from './ui.jsx';
 import { t, n, bytes, country } from './i18n.js';
 
 echarts.registerMap('world', world);
-const ZOOM = { start: 1.15, min: 1, max: 8, step: 1.5 }; // matches the map series in mapOption
+const ZOOM = { min: 1, max: 8, step: 1.5 }; // matches the map series in mapOption
 
 export default function WorldMap({ rows, c }) {
   const [metric, setMetric] = useState('pages');
-  const [zoom, setZoom] = useState(ZOOM.start);
+  const [zoom, setZoom] = useState(ZOOM.min);
   const chart = useRef(null);
   const option = useMemo(() => {
     const data = rows.filter(r => /^[a-z]{2}$/.test(r.id) && r[metric] > 0)
@@ -19,7 +19,6 @@ export default function WorldMap({ rows, c }) {
   // a new option resets the map, so the buttons follow; wheel and pinch zoom are tracked through georoam
   useEffect(() => {
     const ch = chart.current, sync = () => setZoom(ch.getOption().series[0].zoom);
-    if (ch.getWidth() <= 520) ch.setOption({ series: [{ zoom: ZOOM.min }] }); // narrow maps start with the whole world
     sync();
     ch.on('georoam', sync);
     return () => ch.off('georoam', sync);
